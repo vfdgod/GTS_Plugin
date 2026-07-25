@@ -286,9 +286,10 @@ namespace {
 		auto player = PlayerCharacter::GetSingleton();
 		float WasteStamina = staminaDrain * GetWasteMult(player);
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
-			const bool left = AutoAim_Kick_DeterminePreferredKick(player);
+			bool left = AutoAim_SetUpDefaultSide(player);
+			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
 			Utils_UpdateHighHeelBlend(player, false);
-			AnimationManager::StartAnim(left ? leftSwipe : rightSwipe, player);
+			AnimationManager::StartAnim(leftKick ? leftSwipe : rightSwipe, player);
 		} else {
 			NotifyWithSound(player, "You're too tired for hand swipe");
 		}

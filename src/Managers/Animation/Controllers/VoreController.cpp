@@ -28,10 +28,6 @@ namespace GTS {
 		this->tinies.try_emplace(tiny->formID, tiny->CreateRefHandle());
 	}
 
-	void VoreData::EnableMouthShrinkZone(bool enabled) {
-		this->killZoneEnabled = enabled;
-	}
-
 	void VoreData::Swallow() {
 		std::unique_lock lock(_lock);
 		auto giant = this->giant.get().get();
@@ -44,13 +40,13 @@ namespace GTS {
 			if (!tiny) {
 				continue;
 			}
-			
+
 			if (giant->IsPlayerRef()) {
 				if (IsLiving(tiny) && IsHuman(tiny)) {
 					CallVampire();
 				}
 				bool Living = IsLiving(tiny);
-				
+
 				float DefaultScale = get_natural_scale(tiny);
 				ModSizeExperience(giant, 0.08f + (DefaultScale*0.025f));
 
@@ -71,7 +67,6 @@ namespace GTS {
 		}
 
 		if (!IsDevourmentEnabled()) {
-
 			for (auto& tinyref : this->tinies | std::views::values) {
 				auto tiny = tinyref.get().get();
 				if (!tiny) {
@@ -274,7 +269,7 @@ namespace GTS {
 		float sizedifference = get_scale_difference(pred, prey, SizeType::VisualScale, true, false);
 		float prey_distance = (pred->GetPosition() - prey->GetPosition()).Length();
 
-		
+
 
 		if (prey_distance <= (MINIMUM_DISTANCE * pred_scale) && sizedifference < MINIMUM_VORE_SCALE) {
 			if (IsInsect(prey, true) || IsBlacklisted(prey) || IsUndead(prey, true)) {
@@ -282,7 +277,7 @@ namespace GTS {
 				NotifyWithSound(pred, message);
 				return false;
 			}
-			
+
 			if (pred->IsPlayerRef()) {
 				std::string message = fmt::format("{} 体型过大，无法吞食：x{:.2f}/{:.2f}", prey->GetDisplayFullName(), sizedifference, MINIMUM_VORE_SCALE);
 				shake_camera(pred, 0.45f, 0.30f);
@@ -317,11 +312,16 @@ namespace GTS {
 
 	void VoreController::ResetActor(Actor* actor) {
 		std::unique_lock lock(_lock);
+		if (!actor) {
+			logger::info("VoreController::ResetActor: actor == nullptr");
+			return;
+		}
+
 		this->data.erase(actor->formID);
 	}
 
 	void VoreController::StartVore(Actor* pred, Actor* prey) {
-
+		if (!pred || !prey) return;
 		if (!CanVore(pred, prey)) {
 			return;
 		}
@@ -359,7 +359,7 @@ namespace GTS {
 			}
 			return;
 		}
-		
+
 		if (pred->IsPlayerRef()) {
 			Runtime::PlaySound(Runtime::SNDR.GTSSoundFail, pred, 0.4f, 1.0f);
 		}
@@ -393,7 +393,7 @@ namespace GTS {
 			float targetScale = std::clamp(preyscale / (12.0f * Bounding_Box), 0.01f, 1000000.0f);
 			targetScale *= targetscale_mult;
 
-			float shrink_magnitude = -targetScale * time_mult; 
+			float shrink_magnitude = -targetScale * time_mult;
 			shrink_magnitude *= GetAnimationSlowdown(giant) * Perk_ApplyAccelerationPerk(giant);
 			shrink_magnitude *= Bounding_Box;
 

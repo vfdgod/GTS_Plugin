@@ -292,4 +292,74 @@ namespace GTS {
 			}
 		}
 	}
+	void ApplySwallowAndDevourment(Actor* giant, bool insta_kill) {
+		if (!giant) {
+			return;
+		}
+
+		auto& data = VoreController::GetSingleton().GetVoreData(giant);
+		auto vories = data.GetVories();
+		const bool devourmentEnabled = IsDevourmentEnabled();
+
+		for (auto& tiny: vories) {
+			if (!tiny) {
+				continue;
+			}
+
+			AllowToBeCrushed(tiny, true);
+			if (tiny->IsPlayerRef()) {
+				if (auto camera = PlayerCamera::GetSingleton()) {
+					camera->cameraTarget = giant->CreateRefHandle();
+				}
+			}
+		}
+
+		if (!devourmentEnabled) {
+			Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundSwallow, giant, 1.0f, "NPC Head [Head]"); // Play sound
+			data.Swallow();
+		}
+
+		for (auto& tiny: vories) {
+			if (!tiny) {
+				continue;
+			}
+
+			if (devourmentEnabled) {
+				CallDevourment(giant, tiny);
+				SetBeingHeld(tiny, false);
+			} else {
+				tiny->SetAlpha(0.0f);
+				if (insta_kill) {
+					EnableCollisions(tiny);
+				}
+			}
+		}
+
+		if (devourmentEnabled) {
+			data.AllowToBeVored(true);
+		}
+
+		if (insta_kill && !devourmentEnabled) { // Sneak Vore should instantly finish native vore, while Devourment keeps ownership
+			data.AllowToBeVored(true);
+			data.KillAll();
+			data.ReleaseAll();
+		}
+	}
+
+	void FinishAllTinies(Actor* giant) {
+		if (!giant) {
+			return;
+		}
+
+		auto& VoreData = VoreController::GetSingleton().GetVoreData(giant);
+		for (auto& tiny: VoreData.GetVories()) {
+			if (tiny) {
+				AllowToBeCrushed(tiny, true);
+				EnableCollisions(tiny);
+			}
+		}
+		VoreData.AllowToBeVored(true);
+		VoreData.KillAll();
+		VoreData.ReleaseAll();
+	}
 }

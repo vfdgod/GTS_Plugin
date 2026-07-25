@@ -59,6 +59,7 @@ namespace GTS {
 		void AllowMessage(bool allow);
 
 		private:
+		mutable std::mutex _lock;
 		bool allow_message = false;
 	};
 }

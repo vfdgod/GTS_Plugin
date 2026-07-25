@@ -93,10 +93,12 @@ namespace GTS {
 	}
 
 	void Rumbling::Reset() {
+		std::lock_guard lock(_lock);
 		this->data.clear();
 	}
 
 	void Rumbling::ResetActor(Actor* actor) {
+		std::lock_guard lock(_lock);
 		if (actor) {
 			this->data.erase(actor->formID);
 		}
@@ -117,6 +119,7 @@ namespace GTS {
 
 		std::string tag = std::string(tagsv);
 		auto& me = Rumbling::GetSingleton();
+		std::lock_guard lock(me._lock);
 		if (auto actorIt = me.data.find(giant->formID); actorIt != me.data.end()) {
 			if (auto tagIt = actorIt->second.tags.find(tag); tagIt != actorIt->second.tags.end()) {
 				tagIt->second.state = RumbleState::RampingDown;
@@ -132,6 +135,7 @@ namespace GTS {
 		std::string tag = std::string(tagsv);
 		std::string node = std::string(nodesv);
 		auto& me = Rumbling::GetSingleton();
+		std::lock_guard lock(me._lock);
 		auto& actorData = me.data.try_emplace(giant->formID, giant).first->second;
 		actorData.actor = giant->CreateRefHandle();
 		auto& tags = actorData.tags;
@@ -152,6 +156,7 @@ namespace GTS {
 
 	void Rumbling::Update() {
 		GTS_PROFILE_SCOPE("Rumbling: Update");
+		std::lock_guard lock(_lock);
 		for (auto it = this->data.begin(); it != this->data.end();) {
 			auto& data = it->second;
 			Actor* actor = nullptr;
@@ -160,6 +165,11 @@ namespace GTS {
 			}
 			if (!actor) {
 				it = this->data.erase(it);
+				continue;
+			}
+
+			if (!actor->Is3DLoaded()) {
+				++it;
 				continue;
 			}
 
@@ -240,17 +250,14 @@ namespace GTS {
 					float volume = 4 * get_visual_scale(actor)/get_distance_to_camera(point);
 					// Lastly play the sound at each node
 					if (data.delay.ShouldRun()) {
-						//log::info("Playing sound at: {}, Intensity: {}", actor->GetDisplayFullName(), intensity);
 						Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundWalkAirRumble, volume, node);
 					}
 				}
 			}
-
 			if (totalWeight <= 0.0f) {
 				++it;
 				continue;
 			}
-
 			averagePos = averagePos * (1.0f / totalWeight);
 			ApplyShakeAtPoint(actor, 0.4f * totalWeight, averagePos, duration_override, ignore_scaling);
 

@@ -75,20 +75,20 @@ namespace {
         ImGui::Spacing();
     }
 
-    void DrawButtSlamSettings() {
-        PSString THelp = "臀部砸击是潜行状态下的重踩变体。\n"
-        "当敌人在角色腿部或臀部下方时会执行。";
-        PSString T0 = "[半径] 决定搜索碰撞体大小。\n"
-        "默认：40.0";
-        PSString T1 = "[偏移] 初始搜索碰撞体相对角色左右移动的距离。\n"
-        "默认：15.0";
+	void DrawButtSlamSettings() {
+		PSString THelp = "臀部砸击是潜行状态下的重踩变体。\n"
+		"当敌人在角色腿部或臀部下方时会执行。";
+		PSString T0 = "[半径] 决定搜索碰撞体大小。\n"
+		"默认：48.0";
+		PSString T1 = "[偏移] 初始搜索碰撞体相对角色左右移动的距离。\n"
+		"默认：15.0";
         PSString T2 = "[偏移] 初始搜索碰撞体相对角色前后移动的距离。\n"
         "默认：0.0";
         ImGuiEx::HelpText("什么是臀部砸击", THelp);
-        ImGuiEx::SliderF("半径", &GTS::Config::AutoAim.fAutoAim_Range_ButtSlam, 20.0f, 75.0f, T0, "%.2f");
-        ImGuiEx::SliderF("左右偏移", &GTS::Config::AutoAim.fAutoAim_Butt_OffsetDistance_Side, 5.0f, 25.0f, T1, "%.2f");
-        ImGuiEx::SliderF("前后偏移", &GTS::Config::AutoAim.fAutoAim_Butt_OffsetDistance_Forward, 0.0f, 30.0f, T2, "%.2f");
-        ImGui::Spacing();
+		ImGuiEx::SliderF("半径", &GTS::Config::AutoAim.fAutoAim_Range_ButtSlam, 20.0f, 75.0f, T0, "%.2f");
+		ImGuiEx::SliderF("左右偏移", &GTS::Config::AutoAim.fAutoAim_Butt_OffsetDistance_Side, 5.0f, 25.0f, T1, "%.2f");
+		ImGuiEx::SliderF("前后偏移", &GTS::Config::AutoAim.fAutoAim_Butt_OffsetDistance_Forward, 0.0f, 30.0f, T2, "%.2f");
+		ImGui::Spacing();
     }
 
     void DrawBreastSlamSettings() {

@@ -122,9 +122,11 @@ namespace {
 	//  Animation Triggers
 	// ======================================================================================
 
-	void StartKick(std::string_view leftKick, std::string_view rightKick, float staminaDrain, bool strong) {
-		const bool left = AutoAim_Kick_DeterminePreferredKick(PlayerCharacter::GetSingleton());
-		PerformKick(left ? leftKick : rightKick, staminaDrain, strong);
+	void StartKick(std::string_view leftAnim, std::string_view rightAnim, float staminaDrain, bool strong, bool alternateSide = false) {
+		auto player = PlayerCharacter::GetSingleton();
+		bool left = AutoAim_SetUpDefaultSide(player, alternateSide);
+		bool useLeft = AutoAim_Kick_DeterminePreferredKick(player, left);
+		PerformKick(useLeft ? leftAnim : rightAnim, staminaDrain, strong);
 	}
 
 	void LightKickEvent(const ManagedInputEvent& data) {
@@ -136,7 +138,7 @@ namespace {
 	}
 
 	void HeavyKickLowEvent(const ManagedInputEvent& data) {
-		StartKick("StrongKick_Low_Left", "StrongKick_Low_Right", 110.0f, true);
+		StartKick("StrongKick_Low_Left", "StrongKick_Low_Right", 110.0f, true, true);
 	}
 }
 
@@ -147,7 +149,6 @@ namespace GTS
 		InputManager::RegisterInputEvent("HeavyKick_High", HeavyKickHighEvent, KickCondition);
 		InputManager::RegisterInputEvent("HeavyKick_Low", HeavyKickLowEvent, KickCondition);
 		
-
 		AnimationManager::RegisterEvent("GTS_Kick_Camera_On_R", "Kicks", GTS_Kick_Camera_On_R);
 		AnimationManager::RegisterEvent("GTS_Kick_Camera_On_L", "Kicks", GTS_Kick_Camera_On_L);
 		AnimationManager::RegisterEvent("GTS_Kick_Camera_Off_R", "Kicks", GTS_Kick_Camera_Off_R);

@@ -27,7 +27,6 @@ namespace {
 				return false;
 			}
 
-			/*float Scale = get_visual_scale(actor);*/
 			double End = Time::WorldTimeElapsed();
 
 			if (End - Start < over_time) {
