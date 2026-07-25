@@ -55,7 +55,8 @@ namespace GTS {
             }
 
             const bool dead = target->IsDead() || GetAV(target, ActorValue::kHealth) <= 0.0f;
-            const float deadPenalty = dead ? Config::AutoAim.fAutoAim_DeadPenalty : 1.0f;\n\n
+            const float deadPenalty = dead ? Config::AutoAim.fAutoAim_DeadPenalty : 1.0f;
+
             NiPoint3 targetPos = target->GetPosition();
             targetPos.z = 0.0f;
 
