@@ -95,9 +95,26 @@ namespace GTS {
 	//-----------
 
 	Task::Task(const std::function<bool(const TaskUpdate&)>& tasking) : 
-		startTime(Time::WorldTimeElapsed()), lastRunTime(Time::WorldTimeElapsed()), tasking(tasking) {}
+		startTime(Time::WorldTimeElapsed()), lastRunTime(Time::WorldTimeElapsed()), tasking(tasking) {
+			if (!this->tasking) {
+				logger::info("Task constructed with empty callback!");
+			}
+		}
 
 	bool Task::Update() {
+		if (!this->tasking) {
+			logger::info("Task::Update() Created empty Task! Address: {:X}",reinterpret_cast<uintptr_t>(this));
+			return false;
+		}
+
+		auto callback = this->tasking;
+		if (!callback) {
+			logger::error(
+				"Task callback empty! Task {:X}",
+				reinterpret_cast<uintptr_t>(this)
+			);
+			return false;
+		}
 		TaskUpdate update;
 		double currentTime = Time::WorldTimeElapsed();
 
@@ -116,7 +133,7 @@ namespace GTS {
 		}
 
 		this->lastRunTime = currentTime;
-		return this->tasking(update);
+		return callback(update);
 	}
 
 	//-----------
@@ -127,6 +144,10 @@ namespace GTS {
 		: startTime(Time::WorldTimeElapsed()),lastRunTime(Time::WorldTimeElapsed()), tasking(tasking), duration(duration) {}
 
 	bool TaskFor::Update() {
+		if (!this->tasking) {
+			logger::info("TaskFor::Update(): Created empty Task! Address: {:X}",reinterpret_cast<uintptr_t>(this));
+			return false;
+		}
 		double currentTime = Time::WorldTimeElapsed();
 		double currentRuntime = currentTime - this->startTime;
 
@@ -170,6 +191,10 @@ namespace GTS {
 		: creationTime(Time::WorldTimeElapsed()), tasking(tasking) {}
 
 	bool Oneshot::Update() {
+		if (!this->tasking) {
+			logger::info("Oneshot::Update(): Created empty Task! Address: {:X}",reinterpret_cast<uintptr_t>(this));
+			return false;
+		}
 		double currentTime = Time::WorldTimeElapsed();
 
 		OneshotUpdate update{
@@ -199,10 +224,18 @@ namespace GTS {
 	}
 
 	void TaskManager::InsertTask(std::unique_ptr<BaseTask> task) {
+		if (!task) {
+			logger::info("TaskManager::InsertTask received an empty task");
+			return;
+		}
 		InsertTask(GenerateName(task.get()), std::move(task));
 	}
 
 	void TaskManager::InsertTask(std::string_view name, std::unique_ptr<BaseTask> task) {
+		if (!task) {
+			logger::info("TaskManager::InsertTask received an empty task: {}", name);
+			return;
+		}
 		std::scoped_lock lock(m_taskingsLock);
 		auto sharedTask = std::shared_ptr<BaseTask>(std::move(task));
 		auto [it, inserted] = m_taskings.try_emplace(std::string(name), std::move(sharedTask));
@@ -238,26 +271,50 @@ namespace GTS {
 	}
 
 	void TaskManager::Run(const std::function<bool(const TaskUpdate&)>& tasking) {
+		if (!tasking) {
+			logger::info("TaskManager::Run received an empty callback");
+			return;
+		}
 		InsertTask(std::make_unique<Task>(tasking));
 	}
 
 	void TaskManager::Run(std::string_view name, const std::function<bool(const TaskUpdate&)>& tasking) {
+		if (!tasking) {
+			logger::info("TaskManager::Run received an empty callback: {}", name);
+			return;
+		}
 		InsertTask(name, std::make_unique<Task>(tasking));
 	}
 
 	void TaskManager::RunFor(float duration, const std::function<bool(const TaskForUpdate&)>& tasking) {
+		if (!tasking) {
+			logger::info("TaskManager::RunFor received an empty callback");
+			return;
+		}
 		InsertTask(std::make_unique<TaskFor>(duration, tasking));
 	}
 
 	void TaskManager::RunFor(std::string_view name, float duration, const std::function<bool(const TaskForUpdate&)>& tasking) {
+		if (!tasking) {
+			logger::info("TaskManager::RunFor received an empty callback: {}", name);
+			return;
+		}
 		InsertTask(name, std::make_unique<TaskFor>(duration, tasking));
 	}
 
 	void TaskManager::RunOnce(const std::function<void(const OneshotUpdate&)>& tasking) {
+		if (!tasking) {
+			logger::info("TaskManager::RunOnce received an empty callback");
+			return;
+		}
 		InsertTask(std::make_unique<Oneshot>(tasking));
 	}
 
 	void TaskManager::RunOnce(std::string_view name, const std::function<void(const OneshotUpdate&)>& tasking) {
+		if (!tasking) {
+			logger::info("TaskManager::RunOnce received an empty callback: {}", name);
+			return;
+		}
 		InsertTask(name, std::make_unique<Oneshot>(tasking));
 	}
 

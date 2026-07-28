@@ -1,11 +1,12 @@
 #include "Managers/AI/StompKick/StompKickSwipeAI.hpp"
+#include "Utils/Actions/AutoAim/AimAssist.hpp"
 #include "Config/Config.hpp"
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
 #include "Managers/Animation/AnimationManager.hpp"
 #include "Managers/Animation/Stomp_Under.hpp"
 #include "Utils/Actions/ActionUtils.hpp"
-#include "Utils/Actor/AutoAimUtils.hpp"
 #include "Managers/Animation/StompAssist.hpp"
+#include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -241,8 +242,8 @@ namespace {
 	}
 
 	void Do_StrongStomp(Actor* a_Performer, Actor* a_Prey) {
-		bool Left = AutoAim_SetUpDefaultSide(a_Performer);
-		const bool UnderStomp = AnimationUnderStomp::AutoAim_And_DetermineStompType(a_Performer, Left, true);
+		bool Left = AutoAim_Miss_GetNextStompSide(a_Performer, StompAimType::T1);
+		const bool UnderStomp = AutoAim_And_DetermineStompType(a_Performer, Left, true);
 		const std::string_view StompType_R = UnderStomp ? "UnderStompStrongRight" : "StrongStompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompStrongLeft" : "StrongStompLeft";
 
@@ -262,9 +263,9 @@ namespace {
 	}
 
 	void Do_LightStomp(Actor* a_Performer, Actor* a_Prey) {
-		bool Left = AutoAim_SetUpDefaultSide(a_Performer);
+		bool Left = AutoAim_Miss_GetNextStompSide(a_Performer, StompAimType::T1);
 		Utils_UpdateHighHeelBlend(a_Performer, false);
-		const bool UnderStomp = AnimationUnderStomp::AutoAim_And_DetermineStompType(a_Performer, Left);
+		const bool UnderStomp = AutoAim_And_DetermineStompType(a_Performer, Left);
 		const std::string_view StompType_R = UnderStomp ? "UnderStompRight" : "StompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompLeft" : "StompLeft";
 
@@ -284,8 +285,8 @@ namespace {
 	}
 
 	void Do_Tramples(Actor* a_Performer, Actor* a_Prey) {
-		bool Left = AutoAim_SetUpDefaultSide(a_Performer);
-		bool UnderTrample = AnimationUnderStomp::AutoAim_And_DetermineStompType(a_Performer, Left);
+		bool Left = AutoAim_Miss_GetNextStompSide(a_Performer, StompAimType::T1);
+		bool UnderTrample = AutoAim_And_DetermineStompType(a_Performer, Left);
 		const std::string_view TrampleType_L = UnderTrample ? "UnderTrampleL" : "TrampleL";
 		const std::string_view TrampleType_R = UnderTrample ? "UnderTrampleR" : "TrampleR";
 

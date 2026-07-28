@@ -5,7 +5,7 @@
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
 #include "Managers/Damage/LaunchObject.hpp"
 #include "Managers/Input/InputManager.hpp"
-#include "Utils/Actor/AutoAimUtils.hpp"
+#include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 
 
 #include "Managers/Perks/PerkHandler.hpp"
@@ -122,24 +122,26 @@ namespace {
 	//  Animation Triggers
 	// ======================================================================================
 
-	void StartKick(std::string_view leftAnim, std::string_view rightAnim, float staminaDrain, bool strong, bool alternateSide = false) {
-		auto player = PlayerCharacter::GetSingleton();
-		bool left = AutoAim_SetUpDefaultSide(player, alternateSide);
-		bool useLeft = AutoAim_Kick_DeterminePreferredKick(player, left);
-		PerformKick(useLeft ? leftAnim : rightAnim, staminaDrain, strong);
-	}
+		void LightKickEvent(const ManagedInputEvent& data) {
+			auto player = PlayerCharacter::GetSingleton();
+			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T1);
+			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
+			PerformKick(leftKick ? "SwipeLight_Left" : "SwipeLight_Right", 35.0f, false);
+		}
 
-	void LightKickEvent(const ManagedInputEvent& data) {
-		StartKick("SwipeLight_Left", "SwipeLight_Right", 35.0f, false);
-	}
+		void HeavyKickHighEvent(const ManagedInputEvent& data) {
+			auto player = PlayerCharacter::GetSingleton();
+			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T2);
+			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
+			PerformKick(leftKick ? "SwipeHeavy_Left" : "SwipeHeavy_Right", 110.0f, true);
+		}
 
-	void HeavyKickHighEvent(const ManagedInputEvent& data) {
-		StartKick("SwipeHeavy_Left", "SwipeHeavy_Right", 110.0f, true);
-	}
-
-	void HeavyKickLowEvent(const ManagedInputEvent& data) {
-		StartKick("StrongKick_Low_Left", "StrongKick_Low_Right", 110.0f, true, true);
-	}
+		void HeavyKickLowEvent(const ManagedInputEvent& data) {
+			auto player = PlayerCharacter::GetSingleton();
+			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T3);
+			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
+			PerformKick(leftKick ? "StrongKick_Low_Left" : "StrongKick_Low_Right", 110.0f, true);
+		}
 }
 
 namespace GTS

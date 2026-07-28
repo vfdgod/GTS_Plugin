@@ -99,7 +99,8 @@ namespace GTS {
         ImUtil_Unique
 		{
 
-	PSString T0 = "提高/降低执行脚下踩踏时触发脚底碾磨动画的概率。";
+		PSString T0 = "提高或降低执行脚下踩踏时触发脚底碾磨动画的概率。";
+		PSString T01 = "提高或降低执行普通踩踏时触发脚底碾磨动画的概率。";
 
 	PSString T1 = "启用后：\n"
 				  "将 SonderBain 制作的轻踩（非脚下踩踏）动画替换为 NickNack 制作的不同版本。";
@@ -110,7 +111,8 @@ namespace GTS {
 			if (ImGui::CollapsingHeader("踩踏/踢击", ImUtil::HeaderFlagsDefaultOpen)) {
 
 				ImGuiEx::SliderF("脚下踩踏触发碾磨概率", &Config::Gameplay.ActionSettings.fPlayerUnderstompGrindChance, 0.0f, 100.0f, T0, "%.0f%%");
-                ImGuiEx::CheckBox("玩家替代踩踏动画", &Config::Gameplay.ActionSettings.bStompAlternative, T1);
+				ImGuiEx::SliderF("普通踩踏触发碾磨概率", &Config::Gameplay.ActionSettings.fPlayerStompGrindChance, 0.0f, 100.0f, T01, "%.0f%%");
+				ImGuiEx::CheckBox("玩家替代踩踏动画", &Config::Gameplay.ActionSettings.bStompAlternative, T1);
 			    ImGui::SameLine();
                 ImGuiEx::CheckBox("NPC 替代踩踏动画", &Config::Gameplay.ActionSettings.bStomAlternativeOther, T1);
                 ImGuiEx::CheckBox("追随者踢击影响玩家", &Config::Gameplay.ActionSettings.bEnablePlayerPushBack, T3);

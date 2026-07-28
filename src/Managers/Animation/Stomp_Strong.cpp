@@ -10,9 +10,11 @@
 #include "Managers/Input/InputManager.hpp"
 #include "Managers/Rumble.hpp"
 
+#include "Utils/Actions/AutoAim/AimAssist.hpp"
+
 #include "Utils/Actions/InputConditions.hpp"
 #include "Managers/Perks/PerkHandler.hpp"
-#include "Utils/Actor/AutoAimUtils.hpp"
+#include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 
 using namespace GTS;
 
@@ -42,7 +44,7 @@ namespace {
 		std::string_view message = "You're too tired to perform heavy stomp";
 
 		if (player->IsSneaking()) {
-			if (AnimationVars::Crawl::IsCrawling(player) && AnimationUnderStomp::CrosshairUnderstomp(player)) {
+			if (AnimationVars::Crawl::IsCrawling(player) && CrosshairUnderstomp(player)) {
 				if (!AnimationVars::Crawl::IsCrawling(player)) {
 					message = "You're too tired to perform sneak butt crush";
 					WasteStamina *= 1.8f;
@@ -138,10 +140,9 @@ namespace {
 
 		std::string taskname = std::format("StrongStompAttack_{}", giant->formID);
 		ActorHandle giantHandle = giant->CreateRefHandle();
-
 		double Start = Time::WorldTimeElapsed();
-		
-		TaskManager::RunFor(taskname, 1.0f, [=](auto& update){ // Needed because anim has wrong timing
+
+		TaskManager::RunFor(taskname, 1.0f, [=](auto& update) {
 			if (!giantHandle) {
 				return false;
 			}
@@ -152,14 +153,14 @@ namespace {
 				return false;
 			}
 
-			if (Finish - Start > 0.07) { 
+			if (Finish - Start > 0.07) {
 				float Augment = PerkHandler::Perks_Cataclysmic_EmpowerStomp(giantref);
 				bool GotStacks = PerkHandler::Perks_Cataclysmic_HasStacks(giantref);
 
 				DoDamageEffect(giantref, Damage_Stomp_Strong * damage * perk * Augment, Radius_Stomp_Strong, 5, 0.35f, Event, 1.0f, Source, false, FootActionDamageLimitKind::StrongStomp);
 				DoImpactRumble(giantref, Node, rumble);
 
-				if (!GotStacks) { 
+				if (!GotStacks) {
 					DoDustExplosion(giantref, 1.33f * (SMT + (animSpeed * 0.05f)), Event, Node);
 				} else {
 					for (auto exp: {1.0f, 0.75f, 0.5f}) { // Multi-explosion, show that it's strong
@@ -182,7 +183,6 @@ namespace {
 			}
 			return true;
 		});
-		
 	}
 
 	///////////////////////////////////////////////////////////////////////
@@ -290,8 +290,8 @@ namespace {
 
 	void StrongStompEvent(const ManagedInputEvent& data) {
 		auto player = PlayerCharacter::GetSingleton();
-		bool left = AutoAim_SetUpDefaultSide(player);
-		bool UnderStomp = AnimationUnderStomp::AutoAim_And_DetermineStompType(player, left, true);
+		bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T2);
+		bool UnderStomp = AutoAim_And_DetermineStompType(player, left, true);
 
 		const std::string_view StompType_R = UnderStomp ? "UnderStompStrongRight" : "StrongStompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompStrongLeft" : "StrongStompLeft";

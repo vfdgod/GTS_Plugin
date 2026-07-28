@@ -209,7 +209,7 @@ namespace GTS {
 		}
 	}
 
-	std::vector<Actor*> VoreController::GetVoreTargetsInFront(Actor* pred, std::size_t numberOfPrey) {
+	std::vector<Actor*> VoreController::GetVoreTargetsInFront(Actor* pred, std::size_t numberOfPrey, bool WrathfulCalamity) {
 		// Get vore target for actor
 		if (!pred) {
 			return {};
@@ -224,7 +224,7 @@ namespace GTS {
 			return this->CanVore(pred, prey);
 		});
 
-		if (numberOfPrey == 1) {
+		if (numberOfPrey == 1 && !WrathfulCalamity) {
 			return GetMaxActionableTinyCount(pred, preys);
 		}
 

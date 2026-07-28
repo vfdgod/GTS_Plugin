@@ -283,7 +283,7 @@ namespace GTS {
 		}
 	}
 
-	void EventDispatcher::DoDeathEvent(const TESDeathEvent* a_event) {
+	void EventDispatcher::DoGameDeathEvent(const TESDeathEvent* a_event) {
 		if (!a_event) {
 			return;
 		}
@@ -294,7 +294,26 @@ namespace GTS {
 
 		ForEachListener([killer, victim, dead](EventListener* listener) {
 			GTS_PROFILE_SCOPE(listener->DebugName());
-			listener->DeathEvent(killer, victim, dead);
+			listener->GameDeathEvent(killer, victim, dead);
+		});
+	}
+
+	void EventDispatcher::DoDeathEvent(const RE::HitData* a_data) {
+		if (!a_data) {
+			return;
+		}
+
+		Actor* aggressor = a_data->aggressor.get().get();
+		Actor* victim = a_data->target.get().get();
+
+		// The hit-data hook runs before the fatal hit has finished killing the actor.
+		if (!victim || victim->IsDead()) {
+			return;
+		}
+
+		ForEachListener([aggressor, victim](EventListener* listener) {
+			GTS_PROFILE_SCOPE(listener->DebugName());
+			listener->DeathEvent(aggressor, victim);
 		});
 	}
 

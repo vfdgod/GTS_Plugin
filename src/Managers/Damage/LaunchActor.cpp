@@ -22,9 +22,6 @@
 using namespace GTS;
 
 namespace {
-
-	constexpr float LAUNCH_DAMAGE = 2.4f;
-	constexpr float LAUNCH_KNOCKBACK = 0.02f;
 	constexpr float BASE_CHECK_DISTANCE = 20.0f;
 
 	bool ObliterateCheck(Actor* giant, Actor* tiny, float sizeRatio, float damage) {
@@ -36,7 +33,7 @@ namespace {
 					Sound_PlayLaughs(giant, 1.0f, 0.14f, EmotionTriggerSource::Overkill);
 					ApplyActionCooldown(giant, CooldownSource::Emotion_Moan_Crush);
 				}
-				
+
 				if (!IsMechanical(tiny)) {
 					float scale = get_corrected_scale(tiny);
 					Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundCrushDefault, 0.66f, tiny->Get3D(), CalculateGorePitch(scale));
@@ -112,13 +109,13 @@ namespace GTS {
 			return; // Keep stomp-assist targets underfoot until the selected stomp starts dealing damage.
 		}
 
-		float DamageMult = 0.5f * Config::Balance.fSizeDamageMult;
+		float BaseDamage = Damage_Shockwave_LaunchActor * Config::Balance.fSizeDamageMult;
 		float giantSize = get_visual_scale(giant);
 		float tinySize = std::clamp(get_visual_scale(tiny), 0.5f, 1000000.0f); // clamp else they will fly into the sky
 		float highheel = GetHighHeelsBonusDamage(giant, true);
 
 		float startpower = Push_Actor_Upwards * highheel * (1.0f + Potion_GetMightBonus(giant)); // determines default power of launching someone
-		
+
 		if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkRumblingFeet)) {
 			startpower *= 1.25f;
 		}
@@ -129,11 +126,12 @@ namespace GTS {
 		bool OwnsPerk = false;
 
 		if (TinyCalamityActionBoostActive(giant)) {
+			launch_power *= 0.5f;
 			threshold = 0.92f;
 			force += 0.02f;
 		}
 		float Adjustment = GetSizeFromBoundingBox(tiny);
-		
+
 		float sizeRatio = giantSize/(tinySize * Adjustment);
 
 		bool IsLaunching = IsActionOnCooldown(tiny, CooldownSource::Damage_Launch);
@@ -143,7 +141,7 @@ namespace GTS {
 					float power = (1.0f * launch_power) / Adjustment;
 					if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkDisastrousTremmor)) {
 						float might = 1.0f + Potion_GetMightBonus(giant);
-						DamageMult *= 2.0f * might;
+						BaseDamage *= 2.0f * might;
 						OwnsPerk = true;
 						power *= 1.5f;
 					}
@@ -151,7 +149,7 @@ namespace GTS {
 					ApplyActionCooldown(tiny, CooldownSource::Damage_Launch);
 
 					if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkDeadlyRumble) && CanDoDamage(giant, tiny, true)) {
-						float damage = LAUNCH_DAMAGE * sizeRatio * force * DamageMult * highheel;
+						float damage = BaseDamage * sizeRatio * force * highheel;
 						if (OwnsPerk) { // Apply only when we have DisastrousTremor perk
 							update_target_scale(tiny, -(damage / 1500) * Config::Balance.fSizeDamageMult, SizeEffectType::kShrink);
 
@@ -166,7 +164,7 @@ namespace GTS {
 							}
 							damage *= 1.5f;
 						}
-						
+
 						InflictSizeDamage(giant, tiny, damage);
 					}
 
@@ -248,11 +246,11 @@ namespace GTS {
 			NiPoint3 point = node->world.translate;
 
 			float maxDistance = BASE_CHECK_DISTANCE * radius * giantScale;
-			
+
 			if (DebugDraw::CanDraw(giant, DebugDraw::DrawTarget::kAnyGTS)) {
 				DebugDraw::DrawSphere(glm::vec3(point.x, point.y, point.z), maxDistance, 600, {0.0f, 0.0f, 1.0f, 1.0f});
 			}
-			
+
 			std::vector<NiPoint3> LaunchObjectPoints = {point};
 
 			NiPoint3 giantLocation = giant->GetPosition();
@@ -269,6 +267,7 @@ namespace GTS {
 						float distance = (point - actorLocation).Length();
 						if (distance <= maxDistance) {
 							LaunchWithDistance(giant, otherActor, min_radius, distance, maxDistance, power);
+							// min_radius prevents Launch from happening if Actor is inside specific radius of collider
 						}
 					}
 				}
@@ -282,6 +281,8 @@ namespace GTS {
 			return;
 		}
 		float giantScale = get_visual_scale(giant);
+		const float min_distance = Radius_Walk_Default * giantScale; // Enemies shouldn't be launched if they're in this radius
+
 		float SCALE_RATIO = GetLaunchThreshold(giant)/GetMovementModifier(giant);
 		if (TinyCalamityActionBoostActive(giant)) {
 			SCALE_RATIO = 1.0f / GetMovementModifier(giant);
@@ -313,7 +314,8 @@ namespace GTS {
 						for (auto point: CoordsToCheck) {
 							point.z -= HH;
 							float distance = (point - actorLocation).Length();
-							if (distance <= maxFootDistance) {
+
+							if (distance <= maxFootDistance && distance > min_distance) {
 								if (AllowStagger(otherActor)) {
 									float force = GetForceFromDistance(distance, maxFootDistance);
 									ApplyLaunchTo(giant, otherActor, force, power);

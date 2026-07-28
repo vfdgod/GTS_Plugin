@@ -25,14 +25,15 @@ namespace {
 
     void DrawAIAction_Stomps() {
 
-        PSString T0 = "站立时启用脚踩踏，潜行/爬行时启用手部踩踏。";
-        PSString T1 = "设置开始踩踏动作的概率。";
-        PSString T2 = "设置执行脚下踩踏时触发碾磨动画的概率。";
+		PSString T0 = "站立时启用脚踩踏，潜行/爬行时启用手部踩踏。";
+		PSString T1 = "设置开始踩踏动作的概率。";
+		PSString T2 = "设置执行脚下踩踏时触发碾磨动画的概率。";
+		PSString T3 = "设置执行普通踩踏时触发碾磨动画的概率。";
 
-        ImGuiEx::CheckBox("启用动作", &Config::AI.Stomp.bEnableAction, T0);
-        ImGuiEx::SliderF("开始概率", &Config::AI.Stomp.fProbability, 1.0f, 100.0f, T1, "%.0f%%",!Config::AI.Stomp.bEnableAction);
-        ImGuiEx::SliderF("脚下踩踏碾磨概率", &Config::AI.Stomp.fUnderstompGrindProbability, 0.0f, 100.0f, T2, "%.0f%%", !Config::AI.Stomp.bEnableAction);
-
+		ImGuiEx::CheckBox("启用动作", &Config::AI.Stomp.bEnableAction, T0);
+		ImGuiEx::SliderF("开始概率", &Config::AI.Stomp.fProbability, 1.0f, 100.0f, T1, "%.0f%%",!Config::AI.Stomp.bEnableAction);
+		ImGuiEx::SliderF("脚下踩踏碾磨概率", &Config::AI.Stomp.fUnderstompGrindProbability, 0.0f, 100.0f, T2, "%.0f%%", !Config::AI.Stomp.bEnableAction);
+		ImGuiEx::SliderF("普通踩踏碾磨概率", &Config::AI.Stomp.fStompGrindProbability, 0.0f, 100.0f, T3, "%.0f%%", !Config::AI.Stomp.bEnableAction);
     }
 
     void DrawAIAction_KickSwipe() {

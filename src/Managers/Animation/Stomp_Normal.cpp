@@ -4,6 +4,7 @@
 #include "Managers/Animation/AnimationManager.hpp"
 
 #include "Config/Config.hpp"
+#include "Utils/Actions/AutoAim/AimAssist.hpp"
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
 #include "Managers/Audio/Footstep.hpp"
 #include "Managers/Audio/Stomps.hpp"
@@ -11,7 +12,7 @@
 #include "Managers/Rumble.hpp"
 
 #include "Utils/Actions/InputConditions.hpp"
-#include "Utils/Actor/AutoAimUtils.hpp"
+#include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 
 using namespace GTS;
 
@@ -125,6 +126,10 @@ namespace {
 		ActorHandle giantHandle = giant->CreateRefHandle();
 
 		double Start = Time::WorldTimeElapsed();
+
+		const float PerformChancePlayer = Config::Gameplay.ActionSettings.fPlayerStompGrindChance;
+		const float PerformChanceNPC = Config::AI.Stomp.fStompGrindProbability;
+		const bool IsPlayer = giant->IsPlayerRef();
 		
 		TaskManager::RunFor(taskname, 1.0f, [=](auto& update){ // Needed because anim has a wrong timing
 			if (!giantHandle) {
@@ -140,13 +145,15 @@ namespace {
 			if (Finish - Start > 0.02) { 
 
 				Rumbling::Once(rumble, giantref, shake_power, 0.0f, Node, 1.10f);
-				DoDamageEffect(giantref, Damage_Stomp * perk, Radius_Stomp, 10, 0.25f, Event, 1.0f, Source, false, FootActionDamageLimitKind::NormalStomp);
+					DoDamageEffect(giantref, Damage_Stomp * perk, Radius_Stomp, 10, 0.25f, Event, 1.0f, Source, false, FootActionDamageLimitKind::NormalStomp);
 				DoDustExplosion(giantref, dust + (animSpeed * 0.05f), Event, Node);
 				StompManager::PlayNewOrOldStomps(giantref, 1.0f, Event, Node, false);
 				
 				DrainStamina(giantref, "StaminaDrain_Stomp", Runtime::PERK.GTSPerkDestructionBasics, false, 1.8f); // cancel stamina drain
 
-				FootGrindCheck(giantref, Radius_Stomp, right, FootActionType::Grind_Normal);
+				if (RandomBool(IsPlayer ? PerformChancePlayer : PerformChanceNPC)) {
+					FootGrindCheck(giantref, Radius_Stomp, right, FootActionType::Grind_Normal);
+				}
 
 				DelayedLaunch(giantref, 0.80f * perk, 2.0f* animSpeed, Event);
 
@@ -276,8 +283,8 @@ namespace {
 
 	void StompEvent(const ManagedInputEvent& data) {
 		auto player = PlayerCharacter::GetSingleton();
-		bool left = AutoAim_SetUpDefaultSide(player);
-		bool UnderStomp = AnimationUnderStomp::AutoAim_And_DetermineStompType(player, left);
+			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T1);
+			bool UnderStomp = AutoAim_And_DetermineStompType(player, left);
 
 		const std::string_view StompType_R = UnderStomp ? "UnderStompRight" : "StompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompLeft" : "StompLeft";

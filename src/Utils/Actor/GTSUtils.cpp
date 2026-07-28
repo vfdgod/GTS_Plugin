@@ -1,5 +1,7 @@
 #include "Utils/Actor/FindActor.hpp"
 
+#include "Utils/DifficultyUtils.hpp"
+
 #include "Magic/Effects/Common.hpp"
 
 #include "Managers/AI/AIFunctions.hpp"
@@ -26,7 +28,7 @@ namespace {
 	using namespace GTS;
 
 	float GetSizeDamageMultiplier(Actor* attacker) {
-		constexpr float difficulty = 2.0f; // taking Legendary Difficulty as a base
+		constexpr float difficulty = 1.0f;
 		const float levelbonus = 1.0f + ((GetGtsSkillLevel(attacker) * 0.01f) * 0.50f);
 		return levelbonus * difficulty * Config::Balance.fSizeDamageMult;
 	}
@@ -90,7 +92,7 @@ namespace {
 
 			auto node = find_node(a_actor, "NPC Root [Root]");
 			Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundMagicBreak, a_actor, 1.0f, "NPC COM [COM ]");
-			
+
 			if (node) {
 				NiPoint3 position = node->world.translate;
 
@@ -178,7 +180,7 @@ namespace GTS {
 
 				float effectiveScale = std::lerp(1.0f, visualScale, influence);
 				float speedmultcalc = soft_core(effectiveScale, GetSpeedFromConfig());
-				
+
 				speedmultcalc = std::clamp(speedmultcalc, Adv.fAnimspeedLowestBoundAllowed, 1.0f);
 
 				if (AnimationVars::General::IsGTSBusy(giant) && Adv.bGTSAnimsFullSpeed) {
@@ -737,7 +739,7 @@ namespace GTS {
 		return std::min(value, raw_damage_cap);
 	}
 
-	void InflictSizeDamage(Actor* attacker, Actor* receiver, float value) {
+	void InflictSizeDamage(Actor* attacker, Actor* receiver, float value, bool record_highestDamage) {
 
 		if (attacker->IsPlayerRef() && IsTeammate(receiver)) {
 			if (Config::Balance.bFollowerFriendlyImmunity) {
@@ -769,21 +771,27 @@ namespace GTS {
 
 			//The correct thing to do here is to pass the attacker.
 			//This however results in size damage causing overkills due to how the hook for TakeDamage is setup.
-			float damageDealt = value * 2.0f * Config::Balance.fSizeDamageMult;
+			float damageDealt = value * Config::Balance.fSizeDamageMult;
 			if (damageDealt <= 0.0f) {
 				return;
 			}
-			
+
 			if (TransientActorData* data = Transient::GetActorData(receiver))
 			{
 				data->IsBeingSizeDamaged = true;
-				receiver->TakeDamage(attacker, damageDealt, false);
+				receiver->TakeDamage(attacker, damageDealt, false); // TakeDamage applies Difficulty Mult inside
 				data->IsBeingSizeDamaged = false;
 			}
 			else {
-				receiver->TakeDamage(nullptr, damageDealt, false);
+				receiver->TakeDamage(nullptr, damageDealt, false); // TakeDamage applies Difficulty Mult inside
 			}
-
+			if (record_highestDamage) {
+				if (PersistentActorData* data = Persistent::GetActorData(attacker)) {
+					if (damageDealt > data->fHighestDamageDealt) {
+						data->fHighestDamageDealt = damageDealt;
+					}
+				}
+			}
 		}
 		else if (receiver->IsDead()) {
 			Task_InitHavokTask(receiver);
@@ -892,7 +900,7 @@ namespace GTS {
 
 				Rumbling::Once(name_com, actor, 4.0f, 0.20f, "NPC COM [COM ]", 0.0f);
 				Rumbling::Once(name_root, actor, 4.0f, 0.20f, "NPC Root [Root]", 0.0f);
-				
+
 				LaunchImmunityTask(actor, Balance);
 			}
 		}
@@ -1011,7 +1019,7 @@ namespace GTS {
 				if (animation) {
 					Animation_TinyCalamity::AddToData(giant, tiny, expected);
 					AnimationManager::StartAnim("Calamity_ShrinkOther", giant);
-					tiny->StopMoving(1.2f);
+					StaggerActor(giant, tiny, 0.25f);
 					return;
 				}
 

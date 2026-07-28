@@ -89,8 +89,10 @@ namespace GTS {
 		bool MovementRunSpeedsInitialized = false;
 		bool TinyCalamityActive = false;
 
-		bool AutoAim_TargetLeft = false;
-		bool AutoAim_Kick_TargetLeft = false;
+		bool AutoAim_T1 = false;
+		bool AutoAim_T2 = false;
+		bool AutoAim_T3 = false;
+		bool AutoAim_T4 = false;
 
 		float TinyCalamity_StartingDuration = 0.0f;
 		float TinyCalamity_SecondsPassed = 0.0f;
@@ -108,6 +110,8 @@ namespace GTS {
 		NiPoint3 POSLastLegR = { 0.0f, 0.0f, 0.0f };
 		NiPoint3 POSLastHandL = { 0.0f, 0.0f, 0.0f };
 		NiPoint3 POSLastHandR = { 0.0f, 0.0f, 0.0f };
+
+		NiPoint3 FootTramplePOS = {0.0f, 0.0f, 0.0f};
 
 		ActorHandle IsInControl{};
 

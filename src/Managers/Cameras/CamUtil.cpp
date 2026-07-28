@@ -65,6 +65,30 @@ namespace {
 					.zoomScale = ZoomIn_LeftHand,
 				};
 			}
+			case CameraTracking::ForearmTwist_1_Right: {
+				return BoneTarget {
+					.boneNames = {"NPC R ForearmTwist1 [RLt1]",},
+					.zoomScale = ZoomIn_RightHand,
+				};
+			}
+			case CameraTracking::ForearmTwist_1_Left: {
+				return BoneTarget {
+					.boneNames = {"NPC L ForearmTwist1 [LLt1]",},
+					.zoomScale = ZoomIn_LeftHand,
+				};
+			}
+			case CameraTracking::ForearmTwist_2_Right: {
+				return BoneTarget {
+					.boneNames = {"NPC R ForearmTwist2 [RLt2]",},
+					.zoomScale = ZoomIn_RightHand,
+				};
+			}
+			case CameraTracking::ForearmTwist_2_Left: {
+				return BoneTarget {
+					.boneNames = {"NPC L ForearmTwist2 [LLt2]",},
+					.zoomScale = ZoomIn_LeftHand,
+				};
+			}
 			case CameraTracking::Grab_Left: {
 				return BoneTarget {
 					.boneNames = {"NPC L Finger02 [LF02]",},
@@ -583,7 +607,7 @@ namespace GTS {
 		return {};
 	}
 
-	float GetFrustrumNearDistance() {
+	float GetFrustumNearDistance() {
 		
 		if (auto niCamera = GetNiCamera()) {
 			return niCamera->GetRuntimeData2().viewFrustum.fNear;

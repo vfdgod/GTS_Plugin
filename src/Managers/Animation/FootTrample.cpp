@@ -3,6 +3,7 @@
 #include "Managers/Audio/Stomps.hpp"
 
 #include "Stomp_Under.hpp"
+#include "Utils/Actions/AutoAim/AimAssist.hpp"
 
 #include "Config/Config.hpp"
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
@@ -13,7 +14,7 @@
 
 #include "Utils/Actions/InputConditions.hpp"
 #include "Managers/Perks/PerkHandler.hpp"
-#include "Utils/Actor/AutoAimUtils.hpp"
+#include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 
 using namespace GTS;
 
@@ -251,8 +252,8 @@ namespace {
 
 	void TrampleEvent(const ManagedInputEvent& data) {
 		auto player = PlayerCharacter::GetSingleton();
-		bool left = AutoAim_SetUpDefaultSide(player);
-		bool UnderTrample = AnimationUnderStomp::AutoAim_And_DetermineStompType(player, left);
+			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T3);
+			bool UnderTrample = AutoAim_And_DetermineStompType(player, left);
 
 		const std::string_view TrampleType_R = UnderTrample ? "UnderTrampleR" : "TrampleR";
 		const std::string_view TrampleType_L = UnderTrample ? "UnderTrampleL" : "TrampleL";

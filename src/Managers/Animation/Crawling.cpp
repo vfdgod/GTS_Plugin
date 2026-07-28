@@ -1,5 +1,5 @@
 #include "Managers/Animation/Crawling.hpp"
-#include "Utils/Actor/AutoAimUtils.hpp"
+#include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 
 #include "Config/Config.hpp"
 
@@ -24,9 +24,9 @@ namespace {
 		if (Config::General.bTrackBonesDuringAnim) {
 			auto& sizemanager = SizeManager::GetSingleton();
 			if (kind == CrawlEvent::RightHand) {
-				sizemanager.SetTrackedBone(giant, enable, CameraTracking::Hand_Right);
+				sizemanager.SetTrackedBone(giant, enable, CameraTracking::ForearmTwist_2_Right);
 			} else if (kind == CrawlEvent::LeftHand) {
-				sizemanager.SetTrackedBone(giant, enable, CameraTracking::Hand_Left);
+				sizemanager.SetTrackedBone(giant, enable, CameraTracking::ForearmTwist_2_Left);
 			}
 		}
 	}
@@ -286,7 +286,7 @@ namespace {
 		auto player = PlayerCharacter::GetSingleton();
 		float WasteStamina = staminaDrain * GetWasteMult(player);
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
-			bool left = AutoAim_SetUpDefaultSide(player);
+			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T4);
 			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
 			Utils_UpdateHighHeelBlend(player, false);
 			AnimationManager::StartAnim(leftKick ? leftSwipe : rightSwipe, player);
@@ -300,7 +300,7 @@ namespace {
 	}
 
 	void HeavySwipeEvent(const ManagedInputEvent& data) {
-		StartSwipe("SwipeHeavy_Left", "SwipeHeavy_Right", 70.0f);
+			StartSwipe("SwipeHeavy_Left", "SwipeHeavy_Right", 70.0f);
 	}
 }
 
