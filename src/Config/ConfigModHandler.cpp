@@ -2,7 +2,6 @@
 #include "Config/Config.hpp"
 
 #include "Managers/Morphs/MorphManager.hpp"
-#include "Utils/Actor/ActorBools.hpp"
 
 #include "UI/Core/ImStyleManager.hpp"
 #include "spdlog/spdlog.h"
@@ -65,13 +64,10 @@ namespace GTS {
 		ImStyleManager::ApplyStyle();
 		spdlog::set_level(spdlog::level::from_str(Config::Advanced.sLogLevel));
 
-		DoCameraStateReset();
-		DoHighHeelStateReset();
+			DoCameraStateReset();
+			DoHighHeelStateReset();
 
-		auto player = PlayerCharacter::GetSingleton();
-		LogTinyCalamityDiagnostics(player, "OnGameLoaded");
-
-		logger::trace("ConfigModHandler OnGameLoaded");
+			logger::trace("ConfigModHandler OnGameLoaded");
 	}
 
 	void ConfigModHandler::OnConfigReset() {

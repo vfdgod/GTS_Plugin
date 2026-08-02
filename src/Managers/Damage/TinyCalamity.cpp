@@ -3,6 +3,7 @@
 #include "Config/Config.hpp"
 
 #include "Managers/Animation/Controllers/VoreController.hpp"
+#include "Managers/Size_Killmoves/SizeKillMove_WrathfulCalamity.hpp"
 #include "Managers/Animation/Utils/TurnTowards.hpp"
 #include "Managers/Animation/Utils/CooldownManager.hpp"
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
@@ -25,6 +26,41 @@
 using namespace GTS;
 
 namespace {
+    static constexpr std::array<WeightedNode, 3> candidates = {{
+        { "NPC Head [Head]",      0.50f },
+        { "NPC R Hand [RHnd]",    0.30f },
+        { "NPC R Breast01",       0.20f },
+    }};
+
+    NiAVObject* GetRandomizedFocusNode(Actor* giant) {
+        std::vector<std::pair<NiAVObject*, float>> nodes;
+
+        for (const auto& candidate : candidates) {
+            if (auto node = find_node(giant, candidate.name)) {
+                nodes.emplace_back(node, candidate.weight);
+            }
+        }
+
+        if (nodes.empty()) {
+            return find_node(giant, "NPC R Hand [RHnd]");
+        }
+
+        float total = 0.0f;
+        for (const auto& [_, weight] : nodes) {
+            total += weight;
+        }
+
+        float r = RandomFloat(0.0f, total);
+
+        for (const auto& [node, weight] : nodes) {
+            if (r < weight) {
+                return node;
+            }
+            r -= weight;
+        }
+
+        return nodes.back().first;
+    }
 
     void ScareEnemies(Actor* giant)  {
 		int FearChance = RandomInt(0, 2);
@@ -84,7 +120,7 @@ namespace {
             } else if (speed >= 1.0f && CanApplyEffect) {
                 CanApplyEffect = false;
                 Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundTinyCalamity_ReachedSpeed, giant, 1.0f, "NPC COM [COM ]");
-            } 
+            }
         }
     }
 }
@@ -99,30 +135,11 @@ namespace GTS {
         const bool is_active = TinyCalamityActive(giant);
         const bool sneaking = giant && giant->IsSneaking();
 
-        if (giant && giant->IsPlayerRef()) {
-            LogTinyCalamityDiagnostics(giant, "WrathfulCalamity-Activate");
-            logger::warn(
-                "[TinyCalamityDiag:WrathfulGate] hasRage={} active={} sneaking={}",
-                has_rage,
-                is_active,
-                sneaking
-            );
-        }
-
         if (has_rage && is_active && !sneaking) {
 
             const float base_threshold = 0.25f + std::clamp(GetGtsSkillLevel(giant) - 70.0f, 0.0f, 0.30f);
 
             bool OnCooldown = IsActionOnCooldown(giant, CooldownSource::Misc_TinyCalamity_WrathfulCalamity);
-            if (giant->IsPlayerRef()) {
-                logger::warn(
-                    "[TinyCalamityDiag:WrathfulSearch] preyCount={} onCooldown={} actionBoost={} simActionBoost={}",
-                    preys.size(),
-                    OnCooldown,
-                    TinyCalamityActionBoostActive(giant),
-                    Config::Advanced.bPlayerTinyCalamityActionBoost
-                );
-            }
             for (auto tiny: preys) {
                 if (tiny) {
 					if (!giant->IsPlayerRef()) {
@@ -141,42 +158,13 @@ namespace GTS {
                         float difference = std::clamp(gts_hp / tiny_hp, min_cap, giant->IsPlayerRef() ? 2.0f : 4.0f); // Npc's can 1shot at full hp
 
                         float threshold = base_threshold * difference;
-                        if (giant->IsPlayerRef()) {
-                            logger::warn(
-                                "[TinyCalamityDiag:WrathfulTarget] target='{}' hostile={} teammate={} healthPct={:.3f} threshold={:.3f} giantMaxHp={:.1f} tinyMaxHp={:.1f}",
-                                tiny->GetDisplayFullName(),
-                                IsHostile(giant, tiny),
-                                IsTeammate(tiny),
-                                health,
-                                threshold,
-                                gts_hp,
-                                tiny_hp
-                            );
-                        }
 
                         if (health <= threshold && !OnCooldown) {
                             if (IsBeingHeld(giant, tiny) || IsRagdolled(tiny)) {
-                                if (giant->IsPlayerRef()) {
-                                    logger::warn(
-                                        "[TinyCalamityDiag:WrathfulBlocked] target='{}' beingHeld={} ragdolled={}",
-                                        tiny->GetDisplayFullName(),
-                                        IsBeingHeld(giant, tiny),
-                                        IsRagdolled(tiny)
-                                    );
-                                }
                                 return false;
                             }
                             ApplyActionCooldown(giant, CooldownSource::Misc_TinyCalamity_WrathfulCalamity);
                             Animation_TinyCalamity::AddToData(giant, tiny, 1.0f);
-
-                            if (giant->IsPlayerRef()) {
-                                logger::warn(
-                                    "[TinyCalamityDiag:WrathfulAccepted] target='{}' hostile={} teammate={}",
-                                    tiny->GetDisplayFullName(),
-                                    IsHostile(giant, tiny),
-                                    IsTeammate(tiny)
-                                );
-                            }
 
                             AnimationManager::StartAnim("InstaKill_Start_Tiny", tiny);
                             AnimationManager::StartAnim("InstaKill_Start_GTS", giant);
@@ -184,18 +172,12 @@ namespace GTS {
                             DisarmActor(giant);
                             DisarmActor(tiny);
                             FaceOpposite(giant, tiny);
-                            
+
+                            auto node = GetRandomizedFocusNode(giant);
+
+                            StartWrathfulCalamityKillmove(giant, tiny, node, DamageSource::Overkill, 10000.0f, 0.05f, false, true);
                             perform = true;
                         } else {
-                            if (giant->IsPlayerRef()) {
-                                logger::warn(
-                                    "[TinyCalamityDiag:WrathfulRejected] target='{}' healthPct={:.3f} threshold={:.3f} onCooldown={}",
-                                    tiny->GetDisplayFullName(),
-                                    health,
-                                    threshold,
-                                    OnCooldown
-                                );
-                            }
                             if (giant->IsPlayerRef()) {
                                 if (!OnCooldown) {
                                     std::string message = std::format("{} 当前生命值过高，无法触发狂怒灾厄", tiny->GetDisplayFullName());
@@ -216,9 +198,20 @@ namespace GTS {
                                 logger::info("Health: {:.0f}%; Requirement: {:.0f}%", health * 100.0f, threshold * 100.0f);
                             }
                         }
+                    } else {
+                        if (giant->IsPlayer()) {
+                            std::string message;
+                            if (!IsHostile(giant, tiny)) {
+                                message = std::format("{} 是友方目标", tiny->GetDisplayFullName());
+                            } else if (bool nonHuman = !(IsHuman(tiny) || IsHumanoid(tiny))) {
+                                message = std::format("{} 不是人类目标", tiny->GetDisplayFullName());
+                            }
+                            shake_camera(giant, 0.45f, 0.30f);
+                            NotifyWithSound(giant, message);
+                        }
                     }
-                } 
-            }  
+                }
+            }
         }
         return perform;
     }
@@ -227,22 +220,24 @@ namespace GTS {
        GTS_PROFILE_SCOPE("TinyCalamity: ShrinkActor");
         if (TinyCalamityShrinkBoostActive(giant)) {
             bool HasPerk = TinyCalamityHasSizeSteal(giant);
-            float limit = Minimum_Actor_Scale;
+            float limit = Minimum_Actor_Scale / GetSizeFromBoundingBox(tiny);
             if (HasPerk) {
 				DamageAV(giant, ActorValue::kHealth, -shrink * 1.25f);
                 shrink *= 1.25f;
 			}
 
+            shrink *= Config::Balance.fSizeDamageMult * 0.0045f;
             float target_scale = get_target_scale(tiny);
 
-            if (target_scale > limit/GetSizeFromBoundingBox(tiny)) {
-                if ((target_scale - shrink*0.0045f) <= limit || target_scale <= limit) {
-                    set_target_scale(tiny, limit);
-                    return;
-                }
-                ShrinkActor(tiny, shrink * 0.0045f, 0.0f);
-            } else { // cap it just in case
+            if (target_scale < limit) {
                 set_target_scale(tiny, limit);
+            } else {
+                if (target_scale - shrink < limit) {
+                    shrink = target_scale - limit;
+                }
+                if (shrink > 0.0f) {
+                    ShrinkActor(tiny, shrink, 0.0f);
+                }
             }
         }
     }
@@ -264,7 +259,7 @@ namespace GTS {
         MoveItems(giantHandle, tinyHandle, tiny->formID, DamageSource::Collision);
 
         tiny->Attacked(giant);
-        
+
         ReportDeath(giant, tiny, DamageSource::Collision);
 
         float OldScale = AnimationVars::General::GiantessScale(giant);
@@ -288,7 +283,7 @@ namespace GTS {
             TriggerScreenBlood(50);
             tiny->SetAlpha(0.0f); // Player can't be disintegrated, so we make player Invisible
         }
-        
+
         Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundTinyCalamity_Crush, giant, 1.0f, "NPC COM [COM ]");
         AnimationVars::General::SetGiantessScale(giant, OldScale);
         DecreaseShoutCooldown(giant);
@@ -314,7 +309,7 @@ namespace GTS {
                 PushBackwards(giant, giant, 1200);
             }
         }
-        
+
 
         tiny->Attacked(giant);
 
@@ -328,11 +323,11 @@ namespace GTS {
 
         Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundTinyCalamity_Impact, giant, 1.0f, "NPC COM [COM ]");
         shake_camera_at_node(giant, "NPC COM [COM ]", 16.0f, 1.0f);
-        
+
         if (IsEssential(giant, tiny)) {
             Notify("{} 是重要角色", tiny->GetDisplayFullName());
         } else {
-Notify(sizeDifference < 0.4f ? "{} 体型过大，无法直接碾碎" : "{} 体质太强，无法直接碾碎", tiny->GetDisplayFullName());
+			Notify(sizeDifference < 0.4f ? "{} 体型过大，无法直接碾碎" : "{} 体质太强，无法直接碾碎", tiny->GetDisplayFullName());
         }
 
         AnimationVars::General::SetGiantessScale(giant, OldScale);
@@ -422,7 +417,7 @@ Notify(sizeDifference < 0.4f ? "{} 体型过大，无法直接碾碎" : "{} 体�
 		}
 		float Gigantism = 1.0f + (Ench_Aspect_GetPower(giant) * 0.25f);
 
-        float speed = 1.0f; 
+        float speed = 1.0f;
         float decay = 1.0f;
         float cap = 1.0f;
 
@@ -448,7 +443,7 @@ Notify(sizeDifference < 0.4f ? "{} 体型过大，无法直接碾碎" : "{} 体�
 				currentspeed -= (0.045000f * 10) / decay;
 			} else if (currentspeed <= 0.0f) {
 				currentspeed = 0.0f;
-			} 
+			}
 		}
     }
 }

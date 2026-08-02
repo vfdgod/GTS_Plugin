@@ -96,12 +96,16 @@ namespace {
         PSString THelp = "胸部砸击是爬行状态下的重踩变体。\n"
         "当敌人在角色身体下方且手部够不到时会执行。";
         PSString T0 = "[半径] 决定目标搜索碰撞体的大小。";
-        PSString T1 = "[偏移] 决定初始搜索碰撞体的左右偏移。";
-        PSString T2 = "[偏移] 决定初始搜索碰撞体的前后偏移。";
+	        PSString T1 = "控制胸部砸击搜索区域的左右偏移或宽度。";
+	        PSString T2 = "控制胸部砸击搜索区域的前后偏移、长度或动画混合偏移。";
         ImGuiEx::HelpText("什么是胸部砸击", THelp);
         ImGuiEx::SliderF("半径", &GTS::Config::AutoAim.fAimAssist_Range_BreastSlam, 20.0f, 90.0f, T0, "%.2f");
-        ImGuiEx::SliderF("左右偏移", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breast_Side, 0.0f, 25.0f, T1, "%.2f");
-        ImGuiEx::SliderF("前后偏移", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breast_Forward, 0.0f, 75.0f, T2, "%.2f");
+	        ImGuiEx::SliderF("左右偏移", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breasts_Side, 0.0f, 25.0f, T1, "%.2f");
+	        ImGuiEx::SliderF("前后偏移", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breasts_Forward, -100.0f, 100.0f, T2, "%.2f");
+	        ImGuiEx::SliderF("搜索宽度", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breasts_Width, 0.0f, 75.0f, T1, "%.2f");
+	        ImGuiEx::SliderF("搜索长度", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breasts_Length, 0.0f, 100.0f, T2, "%.2f");
+	        ImGuiEx::SliderF("动画混合偏移", &GTS::Config::AutoAim.fAimAssist_Value_Breasts_BlendOffset, -10.0f, 10.0f, T2, "%.2f");
+        ImGui::EndDisabled();
         ImGui::Spacing();
     }
 
@@ -181,6 +185,9 @@ namespace GTS {
             }
             ImGui::EndDisabled();
         }
+        if (!Config::Hidden.IKnowWhatImDoing) {
+            return;
+        }
         // ---- Foot Attacks
         static ImGuiEx::CollapsingTabHeader ActionHeader_Foot (
             "动作设置",
@@ -194,7 +201,6 @@ namespace GTS {
                 "[踢击]",
 			}
         );
-
         if (ImGuiEx::BeginCollapsingTabHeader(ActionHeader_Foot)) {
             ImGui::BeginDisabled(!Config::AutoAim.bEnableAutoAim);
             // Content based on active tab

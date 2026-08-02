@@ -282,12 +282,12 @@ namespace {
 		PerkHandler::KickPerk_ChangeAnimSpeed(data, true);
 	}
 
-	void StartSwipe(std::string_view leftSwipe, std::string_view rightSwipe, float staminaDrain) {
+		void StartSwipe(std::string_view leftSwipe, std::string_view rightSwipe, float staminaDrain, bool strongAttack) {
 		auto player = PlayerCharacter::GetSingleton();
 		float WasteStamina = staminaDrain * GetWasteMult(player);
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
-			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T4);
-			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
+				bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T4);
+				bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left, strongAttack);
 			Utils_UpdateHighHeelBlend(player, false);
 			AnimationManager::StartAnim(leftKick ? leftSwipe : rightSwipe, player);
 		} else {
@@ -296,11 +296,11 @@ namespace {
 	}
 
 	void LightSwipeEvent(const ManagedInputEvent& data) {
-		StartSwipe("SwipeLight_Left", "SwipeLight_Right", 25.0f);
+			StartSwipe("SwipeLight_Left", "SwipeLight_Right", 25.0f, false);
 	}
 
 	void HeavySwipeEvent(const ManagedInputEvent& data) {
-			StartSwipe("SwipeHeavy_Left", "SwipeHeavy_Right", 70.0f);
+			StartSwipe("SwipeHeavy_Left", "SwipeHeavy_Right", 70.0f, true);
 	}
 }
 

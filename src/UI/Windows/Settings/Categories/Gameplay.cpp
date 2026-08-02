@@ -47,6 +47,10 @@ namespace GTS {
         PSString T6 = "调整诅咒效果的触发间隔。\n"
                       "实际每次会在你设定值基础上额外浮动 +/- 10%。";
 
+        PSString T7 = "使用 GTS 技能等级，而不是普通等级，来计算目标体型。";
+        PSString T8 = "体型高于等级对应的目标值时，允许角色逐渐缩回该目标值。";
+
+
 
         const bool hasPerk = Runtime::HasPerk(PlayerCharacter::GetSingleton(), Runtime::PERK.GTSPerkColossalGrowth);
 
@@ -85,6 +89,7 @@ namespace GTS {
 
             const bool UsesMultiplier = !CurseModes;
             const bool UsesRate = currentMode.value() != LActiveGamemode_t::kLevelLocked;
+            const bool LevelLocked = currentMode.value() == LActiveGamemode_t::kLevelLocked;
 
             ImGui::Spacing();
 
@@ -106,7 +111,7 @@ namespace GTS {
                 ImGuiEx::SliderF("成长诅咒上限", &a_Settings->fCurseGrowthSizeLimit, 1.1f, 50.0f, T3, "%.2fx");
                 ImGuiEx::SliderF("目标体型", &a_Settings->fCurseTargetScale, 0.1f, 5.0f, T5, "%.2fx");
             }
-            else if (currentMode.value() == LActiveGamemode_t::kLevelLocked) {
+            else if (LevelLocked) {
 
                 if (a_isPlayer) {
                     Actor* Target = PlayerCharacter::GetSingleton();
@@ -125,8 +130,8 @@ namespace GTS {
                 }
 
                 ImGuiEx::SliderF("每级体型增量", &a_Settings->fScalePerLevel, 0.0001f, 0.2f, "按等级提高体型", "每级增加 %.4fx");
-                ImGuiEx::CheckBox("使用 GTS 等级", &a_Settings->bUseGTSSkill, "使用 GTS 技能等级，而不是普通等级，来计算目标体型。");
-
+                ImGuiEx::CheckBox("使用 GTS 等级", &a_Settings->bUseGTSSkill, T7);
+                ImGuiEx::CheckBox("缩回目标体型", &a_Settings->bLLShrinkBackDown, T8);
             }
         }
 
@@ -161,7 +166,7 @@ namespace GTS {
                 PSString T3 = "默认情况下，每级最多只能获得 2 点额外属性。\n"
                               "你可以在这里调整这个倍率。";
 
-                const char* T4 = "控制受击成长 Perk 提供的成长倍率。";
+                PSString T4 = "控制受击成长 Perk 提供的成长倍率。";
 
                 const std::string tGrowOnCrush = fmt::format("击杀成长 {}", (!PerkCondCrush ? "[缺少 Perk]" : ""));
                 ImGuiEx::CheckBox(tGrowOnCrush.c_str(), &Config::Gameplay.bEnableCrushGrowth, T1, !PerkCondCrush);

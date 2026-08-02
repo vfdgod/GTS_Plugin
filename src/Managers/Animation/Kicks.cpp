@@ -123,25 +123,25 @@ namespace {
 	// ======================================================================================
 
 		void LightKickEvent(const ManagedInputEvent& data) {
-			auto player = PlayerCharacter::GetSingleton();
-			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T1);
-			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
-			PerformKick(leftKick ? "SwipeLight_Left" : "SwipeLight_Right", 35.0f, false);
-		}
+				auto player = PlayerCharacter::GetSingleton();
+				bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T1);
+				bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left, false);
+				PerformKick(leftKick ? "SwipeLight_Left" : "SwipeLight_Right", 35.0f, false);
+			}
 
 		void HeavyKickHighEvent(const ManagedInputEvent& data) {
 			auto player = PlayerCharacter::GetSingleton();
 			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T2);
-			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
+				bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left, true);
 			PerformKick(leftKick ? "SwipeHeavy_Left" : "SwipeHeavy_Right", 110.0f, true);
 		}
 
 		void HeavyKickLowEvent(const ManagedInputEvent& data) {
 			auto player = PlayerCharacter::GetSingleton();
 			bool left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T3);
-			bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left);
-			PerformKick(leftKick ? "StrongKick_Low_Left" : "StrongKick_Low_Right", 110.0f, true);
-		}
+				bool leftKick = AutoAim_Kick_DeterminePreferredKick(player, left, true);
+				PerformKick(leftKick ? "StrongKick_Low_Left" : "StrongKick_Low_Right", 110.0f, true);
+			}
 }
 
 namespace GTS

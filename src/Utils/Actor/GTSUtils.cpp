@@ -8,6 +8,8 @@
 #include "Managers/Animation/AnimationManager.hpp"
 #include "Managers/Animation/TinyCalamity_Shrink.hpp"
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
+#include "Managers/Size_Killmoves/SizeKillMove.hpp"
+#include "Managers/Size_Killmoves/SizeKillMove_Calamity.hpp"
 #include "Managers/Audio/MoansLaughs.hpp"
 #include "Managers/Damage/CollisionDamage.hpp"
 #include "Managers/Damage/LaunchPower.hpp"
@@ -64,7 +66,7 @@ namespace {
 			case 1: { a_magicka += (a_value); if (a_magicka >= a_limit) { a_magicka = a_limit; } break; }
 			case 2: { a_stamina += (a_value); if (a_stamina >= a_limit) { a_stamina = a_limit; } break; }
 			default: break ;
-		}	
+		}
 	}
 
 	bool Utils_ManageTinyProtection(Actor* a_actor, bool a_doForceCancel, bool a_BalanceMode) {
@@ -216,6 +218,17 @@ namespace GTS {
 		}
 		return modifier;
 	}
+	float CharState_GetLaunchPowerModifier(Actor* a_target) {
+		float modifier = 1.0f;
+		if (a_target->AsActorState()->IsSprinting()) {
+			modifier *= 1.2f;
+		} if (a_target->AsActorState()->IsWalking()) {
+			modifier *= 0.85f;
+		} if (a_target->AsActorState()->IsSneaking()) {
+			modifier *= 0.85f;
+		}
+		return modifier;
+	}
 
 	float GetRandomBoost() {
 		float rng = (RandomFloat(0, 150));
@@ -335,7 +348,7 @@ namespace GTS {
 	}
 
 	// determines if we want to apply size effects for literally every single actor
-	bool EffectsForEveryone(Actor* a_target) { 
+	bool EffectsForEveryone(Actor* a_target) {
 		if (a_target->IsPlayerRef()) { // don't enable for Player
 			return false;
 		}
@@ -407,7 +420,6 @@ namespace GTS {
 
 	float Ench_Aspect_GetPower(Actor* a_actor) {
 		return SizeManager::GetSingleton().GetEnchantmentBonus(a_actor) * 0.01f;
-
 	}
 
 	float Ench_Hunger_GetPower(Actor* a_actor) {
@@ -761,7 +773,7 @@ namespace GTS {
 			if (!receiver->IsPlayerRef()) { // Mostly a warning to indicate that actor dislikes it (They don't always aggro right away, with mods at least)
 				if (value >= GetAV(receiver, ActorValue::kHealth) * 0.50f || HpPercentage < 0.70f) { // in that case make hostile
 					if (!IsTeammate(receiver) && !IsHostile(attacker, receiver)) {
-						receiver->StartCombat(attacker); // Make actor hostile and add bounty of 40 (can't be configured, needs different hook probably). 
+						receiver->StartCombat(attacker); // Make actor hostile and add bounty of 40 (can't be configured, needs different hook probably).
 					}
 				}
 				if (value > 1.0f) { // To prevent aggro when briefly colliding
@@ -1019,6 +1031,7 @@ namespace GTS {
 				if (animation) {
 					Animation_TinyCalamity::AddToData(giant, tiny, expected);
 					AnimationManager::StartAnim("Calamity_ShrinkOther", giant);
+					StartCalamityKillmove(giant, tiny, find_node(giant, "NPC R Hand [RHnd]"), DamageSource::Overkill, 10000.0f, 0.05f, false, true);
 					StaggerActor(giant, tiny, 0.25f);
 					return;
 				}

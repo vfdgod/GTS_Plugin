@@ -27,6 +27,8 @@ using namespace GTS;
 
 namespace {
 
+	constexpr float DURATION = 2.0f;
+	constexpr float StruggleCost = 10.0f;
 	constexpr int StruggleMax = 40;
 	constexpr float RECALL_SHRINK_EPSILON = 0.001f;
 	constexpr float RECALL_SEARCH_RADIUS_MIN = 250.0f;
@@ -713,7 +715,8 @@ namespace {
 				float& EscapeProgress = transient->EscapingActionProgress;
 				if (EscapeProgress < 1.0f) {
 					float stamina = GetAV(player, ActorValue::kStamina);
-					float stamina_req = 10.0f * EscapeProgress;
+					float skill_level = std::clamp(1.0f + GetGtsSkillLevel(player)*0.01f, 1.0f, 2.0f);
+					float stamina_req = (StruggleCost / skill_level) * EscapeProgress;
 
 					if (stamina >= stamina_req) {
 						DamageAV(player, ActorValue::kStamina, stamina_req);

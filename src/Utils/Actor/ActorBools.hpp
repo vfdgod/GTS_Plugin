@@ -37,7 +37,6 @@ namespace GTS {
 	bool TinyCalamityActive(Actor* giant);
 	bool TinyCalamitySprintBoostActive(Actor* giant);
 	bool TinyCalamityActionBoostActive(Actor* giant);
-	bool TinyCalamityIgnoreNaturalFootIdle(Actor* giant);
 	bool TinyCalamityShrinkBoostActive(Actor* giant);
 	bool TinyCalamityAttributeBoostActive(Actor* giant);
 	bool TinyCalamityHasRefresh(Actor* giant);
@@ -45,7 +44,6 @@ namespace GTS {
 	bool TinyCalamityHasSizeSteal(Actor* giant);
 	bool TinyCalamityHasRage(Actor* giant);
 	bool TinyCalamityHasShrinkingGaze(Actor* giant);
-	void LogTinyCalamityDiagnostics(Actor* giant, const char* context);
 	bool TinyCalamity_ShouldShrinkFirst(Actor* giant, Actor* tiny, float size_diff_requirement, float shrink_until, float shrink_rate_normal, float shrink_rate_sneak);
 
 }

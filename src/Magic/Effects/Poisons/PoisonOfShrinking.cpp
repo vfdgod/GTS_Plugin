@@ -47,7 +47,6 @@ namespace GTS {
 		Rumbling::Once("Shrink_Poison", target, 0.4f, 0.05f);
 		float powercap = std::clamp(get_visual_scale(target), 0.85f, 1.10f);
 		float Power = BASE_POWER * powercap * AlchemyLevel;
-
 		if (get_target_scale(target) > sizeLimit) {
 			ShrinkActor(target, Power, 0.0f);
 		} else {

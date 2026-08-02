@@ -30,7 +30,7 @@ namespace {
 		tiny->Attacked(giant);
 
 		const auto& MuteSnapDeath = Config::Audio.bMuteFingerSnapDeathScreams;
-		
+
 		KillActor(giant, tiny, MuteSnapDeath);
 		AddSMTDuration(giant, 5.0f);
 
@@ -43,7 +43,7 @@ namespace {
 	void SpawnRuneOnTiny(Actor* tiny, float mult) {
 		auto node = find_node(tiny, "AnimObjectA");
 		if (node) {
-			SpawnParticle(tiny, 3.00f, "GTS/gts_calamityrune.nif", NiMatrix3(), node->world.translate, 1.0f * mult, 7, node); 
+			SpawnParticle(tiny, 3.00f, "GTS/gts_calamityrune.nif", NiMatrix3(), node->world.translate, 1.0f * mult, 7, node);
 		}
 	}
 
@@ -93,7 +93,7 @@ namespace {
 					if (!tinyref || !giantref) {
 						return false;
 					}
-					
+
 					ShutUp(tinyref);
 					ShutUp(giantref);
 
@@ -106,7 +106,7 @@ namespace {
 					// Ensure they are NOT in ragdoll
 					AttachToObjectB(giantref, tinyref);
 					ForceRagdoll(tinyref, false);
-					
+
 					if (!FaceOpposite(giant, tiny)) {
 						return false;
 					}
@@ -141,7 +141,7 @@ namespace {
 						//log::info("Visual Scale of {} is {}, to: {}", actor->GetDisplayFullName(), scale, to);
 						if (get_target_scale(actor) < to) {
 							set_target_scale(actor, to);
-							
+
 							return false;
 						}
 						return true;
@@ -154,7 +154,7 @@ namespace {
 			}
 		}
 	}
-	
+
 
 	void DelayedLaunch(Actor* giant, float radius, float power, FootEvent Event) {
 		std::string taskname = std::format("DelayLaunch_{}", giant->formID);
@@ -199,7 +199,7 @@ namespace {
 		DoDamageEffect(giant, Damage_Walk_Default * perk, Radius_Stomp, 10, 0.25f, Event, 1.0f, Source);
 		DoDustExplosion(giant, dust + (animSpeed * 0.05f), Event, Node);
 		DoFootstepSound(giant, 1.0f, Event, Node);
-		
+
 		DrainStamina(giant, "StaminaDrain_Stomp", Runtime::PERK.GTSPerkDestructionBasics, false, 1.8f); // cancel stamina drain
 
 		DelayedLaunch(giant, 0.90f * perk, 2.2f, Event);
@@ -207,7 +207,7 @@ namespace {
 		FootStepManager::PlayVanillaFootstepSounds(giant, right);
 	}
 
-    void GTS_LC_Start(AnimationEventData& data) { 
+    void GTS_LC_Start(AnimationEventData& data) {
 		auto tinies = Animation_TinyCalamity::GetShrinkActors(&data.giant);
 		for (auto tiny: tinies) {
 			if (tiny) {
@@ -218,17 +218,17 @@ namespace {
 		}
     }
 
-	void GTS_LC_FootstepL(AnimationEventData& data) { 
+	void GTS_LC_FootstepL(AnimationEventData& data) {
 		DoFootstep(&data.giant, false, 1.0f, FootEvent::Left, DamageSource::CrushedLeft, "NPC L Foot [Lft ]", "NormalRumbleL");
     }
-	void GTS_LC_FootstepR(AnimationEventData& data) { 
+	void GTS_LC_FootstepR(AnimationEventData& data) {
 		DoFootstep(&data.giant, true, 1.0f, FootEvent::Right, DamageSource::CrushedRight, "NPC R Foot [Rft ]", "NormalRumbleR");
     }
-	void GTS_LC_AttachToObject(AnimationEventData& data) { 
+	void GTS_LC_AttachToObject(AnimationEventData& data) {
 		auto tinies = Animation_TinyCalamity::GetShrinkActors(&data.giant);
 		for (auto tiny: tinies) {
 			if (tiny) {
-				ChanceToScare(&data.giant, tiny, 6.0f, 1, false); // force actor to flee 
+				ChanceToScare(&data.giant, tiny, 6.0f, 1, false); // force actor to flee
 				AttachToObjectBTask(&data.giant);
 				tiny->StartCombat(&data.giant);
 			}
@@ -239,7 +239,7 @@ namespace {
 		Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundTinyCalamity_RuneReady, &data.giant, 1.0f, "NPC R Hand [RHnd]");
 		Task_FacialEmotionTask_Anger(&data.giant, 1.25f + RandomFloat(0.01f, 0.25f), "LiftUpSmile", 0.125f);
 		auto tinies = Animation_TinyCalamity::GetShrinkActors(&data.giant);
-		for (auto tiny: tinies) { 
+		for (auto tiny: tinies) {
 			if (tiny) {
 				SpawnCustomParticle(tiny, ParticleType::Red, NiPoint3(), "AnimObjectA", 1.50f);
 				SpawnCustomParticle(tiny, ParticleType::Red, NiPoint3(), "AnimObjectA", 1.25f);
@@ -247,38 +247,37 @@ namespace {
 				SpawnEffectsOverTime(tiny);
 			}
 		}
-		
+
 		Rumbling::Once("LiftUp", &data.giant, 6.0f, 0.025f, true);
 	}
 
-	void GTS_LC_CameraON(AnimationEventData& data) { 
+	void GTS_LC_CameraON(AnimationEventData& data) {
 		ManageCamera(&data.giant, true, CameraTracking::Hand_Right);
     }
-	void GTS_LC_CameraOFF(AnimationEventData& data) { 
+	void GTS_LC_CameraOFF(AnimationEventData& data) {
 		ManageCamera(&data.giant, false, CameraTracking::Hand_Right);
     }
-	void GTS_LC_Shrink_1(AnimationEventData& data) { 
+	void GTS_LC_Shrink_1(AnimationEventData& data) {
 		ShrinkTinyUntil(&data.giant, 0.28f, 0.0420f);
     }
-	void GTS_LC_Shrink_2(AnimationEventData& data) { 
+	void GTS_LC_Shrink_2(AnimationEventData& data) {
+		Task_FacialEmotionTask_Smile(&data.giant, 1.55f + RandomFloat(0.01f, 0.25f), "KillSmile1", 0.9f, 0.6f);
 		ShrinkTinyUntil(&data.giant, 0.20f, 0.0175f);
     }
-	void GTS_LC_Shrink_3(AnimationEventData& data) { 
-		Task_FacialEmotionTask_Smile(&data.giant, 1.25f + RandomFloat(0.01f, 0.25f), "KillSmile", 0.12f);
-		/*for (auto tiny: Animation_TinyCalamity::GetShrinkActors(&data.giant)) { 
-			if (tiny) {
-				SpawnRuneOnTiny(&data.giant, 0.8f);
-			}
-		}*/
+	void GTS_LC_Shrink_3(AnimationEventData& data) {
+		Task_FacialEmotionTask_Smile(&data.giant, 1.55f + RandomFloat(0.01f, 0.25f), "KillSmile2", 0.9f, 0.6f);
 		ShrinkTinyUntil(&data.giant, 0.012f, 0.00525f);
     }
-	void GTS_LC_FingerSnap(AnimationEventData& data) { 
-		Task_FacialEmotionTask_SlightSmile(&data.giant, 1.525f + RandomFloat(0.35f, 0.75f), "SnapSmile", 0.25f);
+	void GTS_LC_Shrink_4(AnimationEventData& data) {
+		Task_FacialEmotionTask_Smile(&data.giant, 1.55f + RandomFloat(0.01f, 0.25f), "KillSmile3", 0.9f, 0.6f);
+    }
+	void GTS_LC_FingerSnap(AnimationEventData& data) {
+		Task_FacialEmotionTask_SlightSmile(&data.giant, 2.6f + RandomFloat(0.35f, 0.75f), "SnapSmile", 0.75f);
 		int laugh_rng = RandomInt(1, 4);
 		if (laugh_rng >= 1) {
 			Sound_PlayLaughs(&data.giant, 1.0f, 0.14f, EmotionTriggerSource::Superiority);
 		}
-		
+
 		Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundTinyCalamity_FingerSnap, &data.giant, 1.0f, "NPC R Hand [RHnd]");
 		auto tinies = Animation_TinyCalamity::GetShrinkActors(&data.giant);
 		Rumbling::Once("FingerSnap", &data.giant, 7.25f, 0.025f, true);
@@ -294,7 +293,7 @@ namespace {
 namespace GTS
 {
 	void Animation_TinyCalamity_InstaKill::RegisterEvents() {
-		AnimationManager::RegisterEvent("GTS_LC_Start", "CalamityIC", GTS_LC_Start); 
+		AnimationManager::RegisterEvent("GTS_LC_Start", "CalamityIC", GTS_LC_Start);
 		AnimationManager::RegisterEvent("GTS_LC_FootstepL", "CalamityIC", GTS_LC_FootstepL);
         AnimationManager::RegisterEvent("GTS_LC_FootstepR", "CalamityIC", GTS_LC_FootstepR);
         AnimationManager::RegisterEvent("GTS_LC_AttachToObject", "CalamityIC", GTS_LC_AttachToObject);
@@ -304,6 +303,7 @@ namespace GTS
 		AnimationManager::RegisterEvent("GTS_LC_Shrink_1", "CalamityIC", GTS_LC_Shrink_1);
 		AnimationManager::RegisterEvent("GTS_LC_Shrink_2", "CalamityIC", GTS_LC_Shrink_2);
 		AnimationManager::RegisterEvent("GTS_LC_Shrink_3", "CalamityIC", GTS_LC_Shrink_3);
+		AnimationManager::RegisterEvent("GTS_LC_Shrink_4", "CalamityIC", GTS_LC_Shrink_4);
 		AnimationManager::RegisterEvent("GTS_LC_FingerSnap", "CalamityIC", GTS_LC_FingerSnap);
 	}
 

@@ -37,7 +37,6 @@ namespace GTS {
 		bool bTinyCalamitySimulationActive = false;
 		bool bTinyCalamitySimulationSprintBoost = false;
 		bool bTinyCalamitySimulationActionBoost = false;
-		bool bTinyCalamitySimulationIgnoreNaturalFootIdle = true;
 		bool bTinyCalamitySimulationShrinkBoost = false;
 		bool bTinyCalamitySimulationAttributeBoost = false;
 		bool bTinyCalamitySimulationRefresh = false;
@@ -57,8 +56,13 @@ namespace GTS {
 		float fGTSSkillLevel = 0.0f;
 		float fGTSSkillExp   = 0.0f;
 		float fGTSSkillRatio = 0.0f;
+
 		// Highest Damage Dealt
 		float fHighestDamageDealt = 0.0f;
+
+		//Clothing Rip
+		uint32_t iBlockedEquipSlots = 0;
+
 		/*
 		//These two should trigger a hash colission
 		int costarring;  

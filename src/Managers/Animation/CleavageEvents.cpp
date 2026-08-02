@@ -207,7 +207,7 @@ namespace {
                     mgr.ModSizeVulnerability(tiny, damage * 0.0010f);
                 }
 
-                TinyCalamity_ShrinkActor(giant, tiny, damage * 0.20f * Config::Balance.fSizeDamageMult);
+                TinyCalamity_ShrinkActor(giant, tiny, damage * 0.20f);
 
                 SizeHitEffects::PerformInjuryDebuff(giant, tiny, damage * 0.15f, 6);
                 if (!IsTeammate(tiny) || IsHostile(giant, tiny)) {
@@ -233,11 +233,11 @@ namespace {
     ///=================================================================== Camera
 
     void GTS_BS_CamOn(const AnimationEventData& data) {
-	    ManageCamera(&data.giant, true, CameraTracking::Breasts_02);
+	    ManageCamera(&data.giant, true, CameraTracking::Spine_02);
     }
 
     void GTS_BS_CamOff(const AnimationEventData& data) {
-	    ManageCamera(&data.giant, false, CameraTracking::Breasts_02);
+	    ManageCamera(&data.giant, false, CameraTracking::Spine_02);
     }
 
     ///===================================================================
