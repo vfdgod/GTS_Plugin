@@ -230,8 +230,8 @@ namespace GTS {
 			}
 
 			case ActorValue::kAttackDamageMult: {
-					if (TinyCalamityAttributeBoostActive(actor) || TinyCalamityActive(actor)) {
-					scale += 1.0f;
+				if (TinyCalamityAttributeBoostActive(actor) || TinyCalamityActive(actor)) {
+					scale += 2.0f;
 				}
 				const float BonusDamageMult = Config::Balance.fStatBonusDamageMult;
 				const float DamageStorage = 1.0f + ((BonusDamageMult) * (scale - 1.0f));

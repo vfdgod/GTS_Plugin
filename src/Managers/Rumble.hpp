@@ -39,6 +39,28 @@ namespace GTS {
 		std::unordered_map<std::string, RumbleData> tags;
 	};
 
+	// Identifies one independent, simultaneously-active screen-shake pulse:
+	// the actor driving it plus an optional channel to distinguish several
+	// pulses from the same actor (e.g. one per rumbling node - a body loop
+	// vs. a foot impact). See Rumbling::QueueScreenShake.
+	struct ShakeChannelKey {
+		FormID source;
+		const void* channel;
+
+		bool operator==(const ShakeChannelKey& other) const noexcept {
+			return source == other.source && channel == other.channel;
+		}
+	};
+
+	struct ShakeChannelKeyHash {
+		size_t operator()(const ShakeChannelKey& key) const noexcept {
+			size_t h1 = std::hash<FormID>{}(key.source);
+			size_t h2 = std::hash<const void*>{}(key.channel);
+			// standard boost::hash_combine-style mix
+			return h1 ^ (h2 + 0x9e3779b9u + (h1 << 6) + (h1 >> 2));
+		}
+	};
+
 	// Rumble for all actors
 	class Rumbling : public EventListener, public CInitSingleton <Rumbling> {
 		public:
@@ -64,12 +86,47 @@ namespace GTS {
 		// Without node name will happen at NPC Root Node
 		static void Once(std::string_view tag, Actor* giant, float intensity, float halflife, const bool ignore_scaling = false);
 
+		// Queues a raw camera/controller shake pulse to be combined with every
+		// other pulse still active this frame, instead of poking the native
+		// shake_controller/shake_camera_at_node functions directly. Those two
+		// just SET the current shake magnitude - they don't add on top of
+		// whatever is already running - so calling them from multiple
+		// independent sources means whichever call happens most recently
+		// always wins, regardless of intensity. Routing every source through
+		// this queue and combining them once per tick (see UpdateScreenShake)
+		// fixes that, including across several simultaneously-shaking actors.
+		//
+		// `source` identifies the actor driving this pulse (its FormID).
+		// `channel` further distinguishes independent, simultaneously-active
+		// pulses from the SAME actor. Pass nullptr when there's only ever one
+		// pulse in flight for that actor. Different (source, channel) pairs
+		// sum normally in UpdateScreenShake.
+		static void QueueScreenShake(FormID source, const void* channel, float intensity, float duration);
+
 		private:
+
+		void UpdateScreenShake();
+
+		struct ShakeRequest {
+			float intensity;
+			double startTime;
+			float duration;
+		};
+
+		mutable std::mutex _shakeLock;
+		// Keyed by (actor, channel) instead of scanned linearly, so requeuing
+		// an already-active channel (the common case: any source that re-fires
+		// every tick) is an O(1) amortized lookup+update.
+		std::unordered_map<ShakeChannelKey, ShakeRequest, ShakeChannelKeyHash> _screenShakeQueue;
 		mutable std::mutex _lock;
 		std::unordered_map<FormID, ActorRumbleData> data;
 	};
 
 	void ApplyShake(Actor* caster, float modifier, float radius);
 	void ApplyShakeAtNode(Actor* caster, float modifier, std::string_view nodesv, const bool ignore_scaling = false);
-	void ApplyShakeAtPoint(Actor* caster, float modifier, const NiPoint3& coords, float duration_override, const bool ignore_scaling = false);
+	// `channel` lets callers that drive several independent, simultaneous
+	// pulses for the same caster (e.g. Rumbling::Update, one call per rumbling
+	// node) keep those pulses from colliding in the screen-shake queue - see
+	// Rumbling::QueueScreenShake. Leave it nullptr for simple one-shot callers.
+	void ApplyShakeAtPoint(Actor* caster, float modifier, const NiPoint3& coords, float duration_override, const bool ignore_scaling = false, const void* channel = nullptr);
 }

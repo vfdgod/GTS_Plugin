@@ -54,7 +54,7 @@ namespace {
     }
     bool ShouldAutoAim(float final_distance, float max_distance, float dx, float modifier = 0.0f) {
         float ignore_past = std::clamp(Config::AutoAim.fAimAssist_IgnoreBehindAfter + modifier, 0.0f, 1.0f);
-        return final_distance <= max_distance && dx >= -(max_distance * ignore_past);
+        return final_distance <= max_distance && dx >= -(max_distance * ignore_past); 
         // Allows to auto-aim if enemy is a bit behind
     }
 
@@ -155,11 +155,13 @@ namespace GTS {
             float dx = 0.0f;
             float final_distance = 0.0f;
             CalculateForwardBlend(giant, footPos, victimPos, max_distance, x, dx, final_distance);
-            if (!giant->IsSneaking()) {
+
+            if (!giant->IsSneaking() && !victim->IsDead()) {
                 const auto node = find_node(giant, left ? "NPC L Foot [Lft ]" : "NPC R Foot [Rft ]");
                 const auto cause = left ? DamageSource::KickedLeft : DamageSource::KickedRight;
                 StartKillmove(giant, victim, node, cause, strong ? Damage_Kick_Strong : Damage_Kick, 1.8f, true);
             }
+
             return left;
         }
         bool AutoAim_Crawl_TryBreastSlam(Actor* giant, bool& left_hand, AimAssistResult* out_result) {
@@ -321,14 +323,14 @@ namespace GTS {
             if (!giant) return false;
             if (giant->IsPlayerRef() && IsFreeCameraEnabled()) return false;
 
-            float side_offset = Config::AutoAim.fAimAssist_OffsetDistance_Foot * get_visual_scale(giant);
+            float side_offset = Config::AutoAim.fAimAssist_OffsetDistance_Foot * get_visual_scale(giant); 
             float forward_offset_R = 0.0f; float forward_offset_L = 0.0f;
             // ^ Instead of looking for R/L foot, we do position offset from center of Char to right/left, based on left_foot bool
             float max_distance = Config::AutoAim.fAimAssist_Range_Stomp * get_visual_scale(giant);
             if (giant->IsSneaking()) {
                 forward_offset_R = Config::AutoAim.fAimAssist_OffsetDistance_Stomp_Sneak_Forward_R  * get_visual_scale(giant);
                 forward_offset_L = Config::AutoAim.fAimAssist_OffsetDistance_Stomp_Sneak_Forward_L  * get_visual_scale(giant);
-                side_offset = Config::AutoAim.fAimAssist_OffsetDistance_Stomp_Sneak_Side * get_visual_scale(giant);
+                side_offset = Config::AutoAim.fAimAssist_OffsetDistance_Stomp_Sneak_Side * get_visual_scale(giant); 
                 max_distance = Config::AutoAim.fAimAssist_Range_Stomp_Sneak * get_visual_scale(giant);
             } else if (strong_Attack) {
                 max_distance = Config::AutoAim.fAimAssist_Range_Stomp_Strong * get_visual_scale(giant);
@@ -361,8 +363,8 @@ namespace GTS {
             if (giant->IsPlayerRef() && IsFreeCameraEnabled()) return RandomBool();
 
             float max_distance = Config::AutoAim.fAimAssist_Range_FarStomp * get_visual_scale(giant);
-            const float foot_offset = Config::AutoAim.fAimAssist_OffsetDistance_Foot * get_visual_scale(giant);
-            const float foot_offset_far = Config::AutoAim.fAimAssist_OffsetDistance_Foot_FarStomp * get_visual_scale(giant);
+            const float foot_offset = Config::AutoAim.fAimAssist_OffsetDistance_Foot * get_visual_scale(giant); 
+            const float foot_offset_far = Config::AutoAim.fAimAssist_OffsetDistance_Foot_FarStomp * get_visual_scale(giant); 
             // ^ Instead of looking for R/L foot, we do position offset from center of Char to right/left, based on left_foot bool
             if (strong_stomp) {
                 max_distance = Config::AutoAim.fAimAssist_Range_FarStomp_Strong * get_visual_scale(giant); // Strong version has further range
@@ -380,7 +382,9 @@ namespace GTS {
             float dx = 0.0f;
             float dy = 0.0f;
             float final_distance = 0.0f;
-
+            //---------- Back-stomps test
+            //CalculateDirectionalBlend2D(giant, footPos, victimPos, max_distance, x, y, dx, dy, final_distance); //
+            // ^ Back-stomps test
             CalculateAngleBasedSideBlend(giant, footPos, victimPos, y, dy, dx, final_distance);
 
             x = ApplyMagnitude(x);
@@ -396,7 +400,7 @@ namespace GTS {
         bool AutoAim_Miss_GetNextStompSide(Actor* giant, StompAimType type) {
             auto tranData = Transient::GetActorData(giant);
             if (tranData) {
-                switch (type) {
+                switch (type) { 
                     // Some actions call this function each frame while the key-bind is pressed, resulting in never switching next animation side
                     // For example: some Kicks/Trample key-binds
                     // 'Fix' is to have unique bools reserved for each action, so bool isn't getting overriden by other keybinds
@@ -417,7 +421,7 @@ namespace GTS {
                     default: return RandomBool();
                 }
             }
-            return RandomBool();
+            return RandomBool(); 
         }
 
         void SetStompBlendValues(Actor* giant, float x, float y) {

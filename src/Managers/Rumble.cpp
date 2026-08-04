@@ -32,26 +32,26 @@ namespace {
 			}
 		}
 	}
-	void OverrideStartingIntensity(Actor* caster, float sourceSize, float distance, float range_modifier, float& intensity) {
+	// intensity here is purely a distance-falloff multiplier (0..1) - NOT the
+	// final shake strength. The source's actual strength comes in separately as `power`.
+	void OverrideStartingIntensity(Actor* caster, float sourceSize, float distance, float power, float& intensity) {
 		if (caster) {
-			const float PC_Config = 	Config::Camera.fCameraShakeDistanceMultPlayer;
-			const float NPC_Config = 	Config::Camera.fCameraShakeDistanceMultNPC;
-			const float cameraConf = caster->IsPlayerRef() ? PC_Config : NPC_Config; 
-			const float adjustment = range_modifier * sourceSize * cameraConf;
+			const float PC_Config = Config::Camera.fCameraShakeDistanceMultPlayer;
+			const float NPC_Config = Config::Camera.fCameraShakeDistanceMultNPC;
+			const float cameraConf = caster->IsPlayerRef() ? PC_Config : NPC_Config;
+			const float adjustment = power * sourceSize * cameraConf;
 			const float full_shake_distance = cam_close_dist * sourceSize;
-			const float max_shake_distance =  cam_far_dist 	 * adjustment;
+			// Include the full-shake radius so max is always >= full, avoiding a
+			// negative falloff denominator when adjustment is small.
+			const float max_shake_distance = full_shake_distance + cam_far_dist * adjustment;
 
-			// Inside full shake radius = maximum shake
 			if (distance <= full_shake_distance) {
-				intensity = 1.0f;
-				//logger::info("Full shake");
-			} else { // Outside full shake radius = smooth falloff
+				// Weak sources stay weak even at point-blank range.
+				intensity = power < 1.0f ? std::clamp(power, 0.0f, 1.0f) : 1.0f;
+			} else {
 				float t = std::clamp((distance - full_shake_distance) / (max_shake_distance - full_shake_distance), 0.0f, 1.0f);
 				intensity = pow(1.0f - t, falloff_power);
-				//logger::info("T: {}", t);
 			}
-
-			//logger::info("Full Dist: {}, Max Shake Dist: {}", full_shake_distance, max_shake_distance);
 		}
 	}
 }
@@ -93,8 +93,14 @@ namespace GTS {
 	}
 
 	void Rumbling::Reset() {
-		std::lock_guard lock(_lock);
-		this->data.clear();
+		{
+			std::lock_guard lock(_lock);
+			this->data.clear();
+		}
+		{
+			std::lock_guard lock(_shakeLock);
+			this->_screenShakeQueue.clear();
+		}
 	}
 
 	void Rumbling::ResetActor(Actor* actor) {
@@ -156,6 +162,7 @@ namespace GTS {
 
 	void Rumbling::Update() {
 		GTS_PROFILE_SCOPE("Rumbling: Update");
+		{
 		std::lock_guard lock(_lock);
 		for (auto it = this->data.begin(); it != this->data.end();) {
 			auto& data = it->second;
@@ -216,55 +223,99 @@ namespace GTS {
 				continue;
 			}
 
-			// Now collect the data
-			//    - Multiple effects can add rumble to the same node
-			//    - We sum those effects up into cummulativeIntensity
-			float duration_override = 0.0f;
-			bool ignore_scaling = false;
+			// Multiple effects can add rumble to the same node - sum those into
+			// a per-node aggregate. Each node then gets its own shake channel so
+			// simultaneous pulses from the same actor don't overwrite each other
+			// in the screen-shake queue (see Rumbling::QueueScreenShake).
+			struct NodeAggregate {
+				float intensity = 0.0f;
+				float duration_override = 0.0f;
+				bool ignore_scaling = false;
+			};
+			std::unordered_map<NiAVObject*, NodeAggregate> perNode;
 
-			std::unordered_map<NiAVObject*, float> cummulativeIntensity;
 			for (const auto& rumbleData : data.tags | std::views::values) {
-				duration_override = std::max(duration_override, rumbleData.shake_duration);
-				ignore_scaling = ignore_scaling || rumbleData.ignore_scaling;
 				auto node = find_node(actor, rumbleData.node);
-				if (node) {
-					cummulativeIntensity.try_emplace(node);
-					cummulativeIntensity.at(node) += rumbleData.currentIntensity.value;
+				if (!node) {
+					continue;
 				}
+				auto& agg = perNode[node];
+				agg.intensity += rumbleData.currentIntensity.value;
+				// Prefer the strongest duration / any ignore_scaling flag, rather
+				// than last-write-wins (tag iteration order is unordered).
+				agg.duration_override = std::max(agg.duration_override, rumbleData.shake_duration);
+				agg.ignore_scaling = agg.ignore_scaling || rumbleData.ignore_scaling;
 			}
-			// Now do the rumble
-			//   - Also add up the volume for the rumble
-			//   - Since we can only have one rumble (skyrim limitation)
-			//     we do a weighted average to find the location to rumble from
-			//     and sum the intensities
-			NiPoint3 averagePos = NiPoint3(0.0f, 0.0f, 0.0f);
-			
-			float totalWeight = 0.0f;
 
-			for (const auto &[node, intensity]: cummulativeIntensity) {
+			for (const auto& [node, agg] : perNode) {
+				if (agg.intensity <= 0.0f) {
+					continue;
+				}
+
 				auto& point = node->world.translate;
-				averagePos = averagePos + point*intensity;
-				totalWeight += intensity;
 
 				if (get_visual_scale(actor) >= 6.0f) {
-					float volume = 4 * get_visual_scale(actor)/get_distance_to_camera(point);
-					// Lastly play the sound at each node
+					float volume = 4.0f * get_visual_scale(actor) / get_distance_to_camera(point);
 					if (data.delay.ShouldRun()) {
 						Runtime::PlaySoundAtNode(Runtime::SNDR.GTSSoundWalkAirRumble, volume, node);
 					}
 				}
+
+				// Pass the node pointer as the channel so a body loop and a foot
+				// impact from the same actor remain independent pulses.
+				ApplyShakeAtPoint(actor, 0.4f * agg.intensity, point, agg.duration_override, agg.ignore_scaling, node);
 			}
-			if (totalWeight <= 0.0f) {
-				++it;
+			++it;
+		}
+		} // release _lock before combining the screen-shake queue
+
+		// Combine every queued pulse into a single camera/controller shake for
+		// this frame. Done outside the per-actor lock so ApplyShakeAtPoint (which
+		// takes _shakeLock) doesn't nest mutexes.
+		UpdateScreenShake();
+	}
+
+	void Rumbling::QueueScreenShake(FormID source, const void* channel, float intensity, float duration) {
+		auto& me = Rumbling::GetSingleton();
+		std::lock_guard lock(me._shakeLock);
+
+		double now = Time::WorldTimeElapsed();
+		float clampedDuration = std::max(duration, 0.01f);
+
+		me._screenShakeQueue.insert_or_assign(
+			ShakeChannelKey{ source, channel },
+			ShakeRequest{ intensity, now, clampedDuration }
+		);
+	}
+
+	void Rumbling::UpdateScreenShake() {
+		std::lock_guard lock(_shakeLock);
+
+		double now = Time::WorldTimeElapsed();
+		float combined = 0.0f;
+		float maxRemaining = 0.0f;
+
+		for (auto it = _screenShakeQueue.begin(); it != _screenShakeQueue.end();) {
+			float elapsed = static_cast<float>(now - it->second.startTime);
+			float t = elapsed / it->second.duration;
+			if (t >= 1.0f) {
+				it = _screenShakeQueue.erase(it);
 				continue;
 			}
-			averagePos = averagePos * (1.0f / totalWeight);
-			ApplyShakeAtPoint(actor, 0.4f * totalWeight, averagePos, duration_override, ignore_scaling);
-
-			// There is a way to patch camera not shaking more than once so we won't need totalWeight hacks, but it requires ASM hacks
-			// Done by this mod: https://github.com/jarari/ImmersiveImpactSE/blob/b1e0be03f4308718e49072b28010c38c455c394f/HitStopManager.cpp#L67
-			// Edit: seems to be unstable to do it
+			combined += it->second.intensity * (1.0f - t);
+			maxRemaining = std::max(maxRemaining, it->second.duration - elapsed);
 			++it;
+		}
+
+		combined = std::clamp(combined, 0.0f, 8.8f);
+
+		if (combined >= 0.005f) {
+			float holdTime = std::max(maxRemaining, 0.05f);
+			shake_controller(combined, combined, holdTime);
+
+			if (auto camera = PlayerCamera::GetSingleton()) {
+				shake_camera_at_node(camera->pos, combined, holdTime);
+			}
 		}
 	}
 
@@ -278,11 +329,11 @@ namespace GTS {
 	void ApplyShakeAtNode(Actor* caster, float modifier, std::string_view nodesv, const bool ignore_scaling) {
 		auto node = find_node(caster, nodesv);
 		if (node) {
-			ApplyShakeAtPoint(caster, modifier, node->world.translate, 0.0f, ignore_scaling);
+			ApplyShakeAtPoint(caster, modifier, node->world.translate, 0.0f, ignore_scaling, node);
 		}
 	}
 
-	void ApplyShakeAtPoint(Actor* caster, float modifier, const NiPoint3& coords, float duration_override, const bool ignore_scaling) {
+	void ApplyShakeAtPoint(Actor* caster, float modifier, const NiPoint3& coords, float duration_override, const bool ignore_scaling, const void* channel) {
 		if (caster) {
 			Actor* receiver = PlayerCharacter::GetSingleton();
 			if (receiver) {
@@ -302,7 +353,7 @@ namespace GTS {
 
 				float intensity = 0.0f;
 				OverrideStartingIntensity(caster, sourceSize, distance, modifier, intensity);
-				
+
 				// Slowly gain power of shakes for small actors
 				if (sourceSize < 2.0f && !ignore_scaling) {
 					float reduction = std::max(sourceSize - 1.0f, 0.0f);
@@ -316,7 +367,6 @@ namespace GTS {
 				intensity *= might_potion;
 				intensity *= sizeDifference;
 				intensity *= size_bonus;
-				//logger::info("Distance: {}, Intensity: {}", distance, intensity);
 
 				float duration = 0.25f * size_bonus * might_potion;
 				if (duration_override > 0.0f) {
@@ -327,11 +377,11 @@ namespace GTS {
 				duration = std::clamp(duration, 0.0f, 1.2f);
 
 				if (intensity >= 0.005f) {
-					shake_controller(intensity, intensity, duration);
-
-					if (auto camera = PlayerCamera::GetSingleton()) {
-						shake_camera_at_node(camera->pos, intensity, duration);
-					}
+					// Queue instead of calling the native setters directly - those
+					// overwrite rather than add, so multi-source shakes would
+					// collapse to whichever ran last. The queue is combined once
+					// per tick in UpdateScreenShake.
+					Rumbling::QueueScreenShake(caster->formID, channel, intensity, duration);
 				}
 			}
 		}

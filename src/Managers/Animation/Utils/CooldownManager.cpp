@@ -57,6 +57,10 @@ namespace {
 		return Calculate_BreastActionCooldown(actor, 2);
 	}
 
+	float Calculate_CalamityShrinkCooldown(Actor* actor) {
+		return actor->IsPlayerRef() ? TINYCALAMITY_SHRINK_COOLDOWN : TINYCALAMITY_SHRINK_COOLDOWN_NPC;
+	}
+
 	struct CooldownDescriptor {
 		double CooldownData::* timestamp;
 		float fixedDuration = 0.0f;
@@ -95,7 +99,9 @@ namespace {
 			case CooldownSource::Misc_ShrinkParticle_Animation: return CooldownDescriptor{ &Data::lastAnimShrinkParticleTime, SHRINK_PARTICLE_COOLDOWN_ANIM };
 			case CooldownSource::Misc_ShrinkParticle_Gaze: return CooldownDescriptor{ &Data::lastGazeShrinkParticleTime, SHRINK_PARTICLE_COOLDOWN_GAZE };
 			case CooldownSource::Misc_TinyCalamity_WrathfulCalamity: return CooldownDescriptor{ &Data::lastTinyCalamityOneShotTime, TINYCALAMITY_ONESHOT_COOLDOWN };
-			case CooldownSource::Misc_TinyCalamity_Shrink: return CooldownDescriptor{ &Data::lastTinyCalamityShrinkTime, TINYCALAMITY_SHRINK_COOLDOWN };
+			case CooldownSource::Misc_TinyCalamity_Shrink: return CooldownDescriptor{ &Data::lastTinyCalamityShrinkTime, 0.0f, Calculate_CalamityShrinkCooldown };
+			case CooldownSource::Misc_TinyCalamity_Hit: return CooldownDescriptor{ &Data::lastTinyCalamityHitTime, TINYCALAMITY_HIT_PUSH };
+			case CooldownSource::Misc_TinyCalamity_Ragdoll: return CooldownDescriptor{ &Data::lastTinyCalamityRagdollTime, TINYCALAMITY_HIT_RAGDOLL };
 			case CooldownSource::Footstep_Right: return CooldownDescriptor{ &Data::lastFootstepTime_R, 0.0f, Calculate_FootstepTimer };
 			case CooldownSource::Footstep_Left: return CooldownDescriptor{ &Data::lastFootstepTime_L, 0.0f, Calculate_FootstepTimer };
 			case CooldownSource::Footstep_JumpLand: return CooldownDescriptor{ &Data::lastJumplandTime, 0.0f, Calculate_FootstepTimer };
