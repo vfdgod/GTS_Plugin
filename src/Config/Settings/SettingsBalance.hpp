@@ -127,6 +127,9 @@ struct SettingsBalance_t {
     float fBMShrinkRateCombat = 0.08f;
     float fBMShrinkOnHitMult = 1.0f;
     bool bSharePerks = false;
+    bool bReducedSizeDamage = true;
+    bool bReducedHealthRegeneration_NPC = true;
+    bool bReducedHealthRegeneration_PC = false;
     bool bShrinkStealResources = false;
     bool bShrinkDisableAttacks = false;
     std::string sShrinkRecallFilterMode = "kAllShrunken";

@@ -38,6 +38,8 @@ namespace GTS::AnimationVars {
 		bool IsTrampling(RE::Actor* a_actor);
 
 		float UnderStompBlend(RE::Actor* a_actor);
+		float GetStompBlend_X(RE::Actor* a_actor);
+		float GetStompBlend_Y(RE::Actor* a_actor);
 
 		bool SetAlternativeStompEnabled(RE::Actor* a_actor, bool a_value);
 		bool SetIsAlternativeGrindEnabled(RE::Actor* a_actor, bool a_value);
@@ -252,6 +254,7 @@ namespace GTS::AnimationVars {
 
 		bool IsBoobsDoting(RE::Actor* a_actor);
 		bool IsSuffocating(RE::Actor* a_actor);
+		bool isBreastAbsorbing(RE::Actor* a_actor);
 		bool IsExitingStrangle(RE::Actor* a_actor);
 
 		bool SetIsBoobsDoting(RE::Actor* a_actor, bool a_value);

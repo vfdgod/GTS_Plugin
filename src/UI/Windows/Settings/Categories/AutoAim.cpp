@@ -105,7 +105,6 @@ namespace {
 	        ImGuiEx::SliderF("搜索宽度", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breasts_Width, 0.0f, 75.0f, T1, "%.2f");
 	        ImGuiEx::SliderF("搜索长度", &GTS::Config::AutoAim.fAimAssist_OffsetDistance_Breasts_Length, 0.0f, 100.0f, T2, "%.2f");
 	        ImGuiEx::SliderF("动画混合偏移", &GTS::Config::AutoAim.fAimAssist_Value_Breasts_BlendOffset, -10.0f, 10.0f, T2, "%.2f");
-        ImGui::EndDisabled();
         ImGui::Spacing();
     }
 
@@ -242,8 +241,6 @@ namespace GTS {
             PSString T1 = "降低死亡敌人的目标优先级。\n"
             "数值越高，自动瞄准越不容易选择已经死亡的敌人。\n"
             "默认：50.0";
-            PSString T2 = "身后的敌人超过搜索范围的这个比例后，会被忽略。\n"
-            "默认：0.25";
             PSString T3 = "放大自动瞄准使用的动画混合值。\n"
             "数值越高，搜索范围边缘目标的瞄准修正越明显。\n"
             "默认：1.0";
@@ -253,7 +250,6 @@ namespace GTS {
             if (ImGui::CollapsingHeader("自动瞄准行为设置", ImUtil::HeaderFlagsDefaultOpen)) {
                 ImGuiEx::SliderF("身后目标惩罚", &Config::AutoAim.fAimAssist_BackPenalty, 0.01f, 100.0f, T0, "%.2f");
                 ImGuiEx::SliderF("死亡目标惩罚", &Config::AutoAim.fAimAssist_DeadPenalty, 0.01f, 100.0f, T1, "%.2f");
-                ImGuiEx::SliderF("忽略身后目标比例", &Config::AutoAim.fAimAssist_IgnoreBehindAfter, 0.0f, 1.0f, T2, "%.2f");
                 ImGuiEx::SliderF("自动瞄准混合倍率", &Config::AutoAim.fAimAssist_AimMagnitudeMultiplier, 1.0f, 1.5f, T3, "%.2fx");
                 ImGuiEx::SliderF("未命中随机混合", &Config::AutoAim.fAimAssist_NoHitValueRandomRange, 0.0f, 1.0f, T4, "%.2fx");
                 ImGui::Spacing();

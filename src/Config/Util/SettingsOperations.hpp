@@ -10,6 +10,7 @@
 #include "Config/Settings/SettingsGameplay.hpp"
 #include "Config/Settings/SettingsGeneral.hpp"
 #include "Config/Settings/SettingsHidden.hpp"
+#include "Config/Settings/SettingsKillMove.hpp"
 #include "Config/Settings/SettingsUI.hpp"
 
 #include "Config/Util/WindowSettingsRegistry.hpp"
@@ -32,6 +33,7 @@ namespace GTS {
 					a_conf.Gameplay,
 					a_conf.Balance,
 					a_conf.AutoAim,
+					a_conf.KillMove,
 					a_conf.Audio,
 					a_conf.AI,
 					a_conf.Camera,
@@ -48,13 +50,13 @@ namespace GTS {
                 bool updateRes = true;
                 a_toml = toml::ordered_table();
 
-				ForEachStaticSetting(a_conf, [&](auto& setting) {
-					updateRes &= a_conf.UpdateTOMLFromStruct(
-						a_toml,
+					ForEachStaticSetting(a_conf, [&](auto& setting) {
+						updateRes &= a_conf.UpdateTOMLFromStruct(
+							a_toml,
 						setting,
-						std::string(toml::refl::GetFriendlyName(setting))
-					);
-				});
+							std::string(toml::refl::GetFriendlyName(setting))
+						);
+					});
 
                 // Serialize window settings
                 if (WindowSettingsRegistry::GetSingleton().HasWindowSettings()) {
@@ -88,13 +90,13 @@ namespace GTS {
             try {
                 bool loadRes = true;
 
-				ForEachStaticSetting(a_conf, [&](auto& setting) {
-					loadRes &= a_conf.LoadStructFromTOML(
-						a_toml,
+					ForEachStaticSetting(a_conf, [&](auto& setting) {
+						loadRes &= a_conf.LoadStructFromTOML(
+							a_toml,
 						setting,
-						std::string(toml::refl::GetFriendlyName(setting))
-					);
-				});
+							std::string(toml::refl::GetFriendlyName(setting))
+						);
+					});
 
                 // Deserialize window settings
                 if (WindowSettingsRegistry::GetSingleton().HasWindowSettings()) {
@@ -126,9 +128,9 @@ namespace GTS {
 
         template<typename Config>
         static void ResetAllStructsToDefaults(Config& a_conf) {
-			ForEachStaticSetting(a_conf, [](auto& setting) {
-				setting = std::remove_cvref_t<decltype(setting)>{};
-			});
+				ForEachStaticSetting(a_conf, [](auto& setting) {
+					setting = std::remove_cvref_t<decltype(setting)>{};
+				});
 
             // Reset window settings
             WindowSettingsRegistry::GetSingleton().ResetAllWindowSettings();

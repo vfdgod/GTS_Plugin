@@ -42,26 +42,26 @@ namespace {
 
 
 	void DrawMovement_Player() {
-		PSString T2Help = "移动速度钳制会在玩家超过指定体型阈值后逐渐降低移动速度。\n"
-							"这能防止大体型玩家以不真实的速度移动。\n"
-							"速度降低会在起始阈值与最大阈值之间平滑缩放。";
-		PSString T0 = "启用或完全关闭此效果";
-		PSString T1 = "当达到或超过“玩家速度钳制起点”体型时，阻止玩家冲刺动画";
-		PSString T2_1 = "禁用冲刺并开始降低速度的体型。";
-		PSString T2_2 = "玩家速度倍率完全钳制到下方设置值时的体型。";
-		PSString T2_3 =
-			"控制应用体型速度钳制后，玩家最多能变得多慢。\n"
-			"例如，80%% 表示即使超过最大钳制阈值，玩家仍至少以正常跑步/慢跑速度的 80%% 移动。\n"
-			"0%% 实际上会禁用此功能。";
+			PSString T2Help = "移动速度钳制会在玩家超过指定体型阈值后逐渐降低移动速度。\n"
+								"这能防止大体型玩家以不真实的速度移动。\n"
+								"速度降低会在起始阈值与最大阈值之间平滑缩放。";
+			PSString T0 = "启用或完全关闭此效果";
+			PSString T1 = "当达到或超过“玩家速度钳制起点”体型时，阻止玩家冲刺动画";
+			PSString T2_1 = "体型速度降低开始生效的体型。\n"
+							 "如果启用了“阻止玩家冲刺”，冲刺也会在这个体型后禁用。";
+			PSString T2_2 = "玩家速度倍率完全钳制到下方设置值时的体型。";
+			PSString T2_3 =
+				"控制应用体型速度钳制后，玩家最多能变得多慢。\n"
+				"例如，80%% 表示即使超过最大钳制阈值，玩家仍至少以慢走速度的 80%% 移动。";
 
-		ImGuiEx::HelpText("这是什么", T2Help);
-		ImGuiEx::CheckBox("启用此效果", &GTS::Config::General.bAlterPlayerMaxSpeed, T0);
+			ImGuiEx::HelpText("这是什么", T2Help);
+			ImGuiEx::CheckBox("启用此效果", &GTS::Config::General.bAlterPlayerMaxSpeed, T0);
 		ImGuiEx::CheckBox("阻止玩家冲刺", &GTS::Config::General.bPreventPlayerSprint, T1);
-		ImGuiEx::SliderF("玩家速度钳制起点", &GTS::Config::General.fPlayerMaxSpeedMultClampStartAt, 1.0f, 20.0f, T2_1, "大于 %.1fx 时");
-		ImGuiEx::SliderF("玩家最大钳制", &GTS::Config::General.fPlayerMaxSpeedMultClampMaxAt, GTS::Config::General.fPlayerMaxSpeedMultClampStartAt, GTS::Config::General.fPlayerMaxSpeedMultClampStartAt + 20.f, T2_2, "%.1fx 时");
-		ImGuiEx::SliderF("最低速度偏移 %", &GTS::Config::General.fPlayerMaxSpeedMultLerpTargetPercent, 0.0f, 100.f, T2_3, "步行速度的 %.0f%%");
-		ImGui::Spacing();
-	}
+			ImGuiEx::SliderF("玩家速度钳制起点", &GTS::Config::General.fPlayerMaxSpeedMultClampStartAt, 1.0f, 20.0f, T2_1, "大于 %.1fx 时");
+			ImGuiEx::SliderF("玩家最大钳制", &GTS::Config::General.fPlayerMaxSpeedMultClampMaxAt, GTS::Config::General.fPlayerMaxSpeedMultClampStartAt, GTS::Config::General.fPlayerMaxSpeedMultClampStartAt + 20.f, T2_2, "%.1fx 时");
+			ImGuiEx::SliderF("最低速度偏移 %", &GTS::Config::General.fPlayerMaxSpeedMultLerpTargetPercent, 0.0f, 100.f, T2_3, "步行速度的 %.0f%%");
+			ImGui::Spacing();
+		}
 
 	void DrawMovement_NPC() {
 		PSString T2Help = "移动速度钳制会在 NPC 超过指定体型阈值后逐渐降低移动速度。\n"
@@ -75,11 +75,11 @@ namespace {
 			"例如，80%% 表示即使超过最大钳制阈值，NPC 仍至少以正常跑步/慢跑速度的 80%% 移动。\n"
 			"0%% 实际上会禁用此功能。";
 
-		ImGuiEx::HelpText("这是什么", T2Help);
-		ImGuiEx::SliderF("NPC 速度钳制起点", &GTS::Config::General.fNPCMaxSpeedMultClampStartAt, 1.0f, 20.0f, T2_1, "大于 %.1fx 时");
-		ImGuiEx::SliderF("NPC 最大钳制", &GTS::Config::General.fNPCMaxSpeedMultClampMaxAt, GTS::Config::General.fNPCMaxSpeedMultClampStartAt, GTS::Config::General.fNPCMaxSpeedMultClampStartAt + 20.f, T2_2, "%.1fx 时");
-		ImGuiEx::SliderF("最低速度偏移 %", &GTS::Config::General.fNPCMaxSpeedMultLerpTargetPercent, 0.0f, 100.f, T2_3, "步行速度的 %.0f%%");
-		ImGui::Spacing();
+			ImGuiEx::HelpText("这是什么", T2Help);
+			ImGuiEx::SliderF("NPC 速度钳制起点", &GTS::Config::General.fNPCMaxSpeedMultClampStartAt, 1.0f, 20.0f, T2_1, "大于 %.1fx 时");
+			ImGuiEx::SliderF("NPC 最大钳制", &GTS::Config::General.fNPCMaxSpeedMultClampMaxAt, GTS::Config::General.fNPCMaxSpeedMultClampStartAt, GTS::Config::General.fNPCMaxSpeedMultClampStartAt + 20.f, T2_2, "%.1fx 时");
+			ImGuiEx::SliderF("最低速度偏移 %", &GTS::Config::General.fNPCMaxSpeedMultLerpTargetPercent, 0.0f, 100.f, T2_3, "步行速度的 %.0f%%");
+			ImGui::Spacing();
     }
 
 	void DrawImportExport(){

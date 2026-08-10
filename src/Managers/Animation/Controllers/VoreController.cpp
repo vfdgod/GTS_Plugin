@@ -177,12 +177,12 @@ namespace GTS {
 
 			// Stick them to the AnimObjectA
 			for (auto& tinyref : this->tinies | std::views::values) {
-				auto tiny = tinyref.get().get();
-				if (!tiny) {
-					continue;
-				}
+					auto tiny = tinyref.get().get();
+					if (!tiny) {
+						continue;
+					}
 
-				if (this->allGrabbed && !giant->IsDead()) {
+					if (this->allGrabbed && !giant->IsDead()) {
 					AttachToObjectA(giant, tiny);
 				}
 			}

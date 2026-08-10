@@ -32,7 +32,7 @@ namespace GTS {
             PSString T4 = "影响你在受击时损失的体型量。";
 
             PSString THelp = "平衡模式会显著提高成长难度。\n"
-                             "- 敌人在仍有体力时，会更能抵抗尺寸伤害。\n"
+                             "- 体型相关伤害缩放会被削弱。\n"
                              "- 你在受击时以及脱离战斗后会持续缩小。\n\n"
                              "- 此外，所有属性成长会额外削弱 50%，并且部分设置会被禁用。\n"
                              "- 启用平衡模式时，无法跳过任务线。";
@@ -171,18 +171,36 @@ namespace GTS {
             }
         }
 
-        // ---- Multipiers
+        // ---- Healing
+        ImUtil_Unique
+        {
+            PSString T0 = "根据 NPC 当前体型降低从任何来源获得的生命恢复。\n"
+                          "- 体型很大时，敌人可能会靠回血抵消受到的伤害。\n"
+                          "- 影响所有 NPC 和追随者，不影响玩家。";
+            PSString T1 = "根据玩家当前体型降低从任何来源获得的生命恢复。\n"
+                          "- 只影响玩家。";
 
+            if (ImGui::CollapsingHeader("按体型降低治疗", ImUtil::HeaderFlagsDefaultOpen)) {
+                ImGuiEx::CheckBox("敌人/追随者", &Config::Balance.bReducedHealthRegeneration_NPC, T0);
+                ImGui::SameLine();
+                ImGuiEx::CheckBox("玩家", &Config::Balance.bReducedHealthRegeneration_PC, T1);
+            }
+        }
+
+        // ---- Multipliers
         ImUtil_Unique
 		{
-
             PSString T0 = "修改尺寸相关动作造成的伤害倍率。";
             PSString T1 = "修改普通近战和法术因体型获得的伤害增幅。";
             PSString T2 = "调整尺寸经验的获取速度。";
             PSString T3 = "修改体型带来的负重加成倍率。";
+            PSString T4 = "让体型伤害缩放变得更温和。\n"
+                          "- 默认情况下，伤害会按体型差线性增加。\n"
+                          "- 启用后会改为非线性缩放。\n"
+                          "- 体型差越大仍然越痛，但收益会逐渐递减。";
 
             if (ImGuiEx::ConditionalHeader("倍率", "平衡模式已启用", true)) {
-
+                ImGuiEx::CheckBox("降低体型伤害曲线", &Config::Balance.bReducedSizeDamage, T4);
                 ImGuiEx::SliderF("尺寸伤害倍率", &Config::Balance.fSizeDamageMult, 0.02f, 2.0f, T0, "%.2fx");
                 ImGuiEx::SliderF("武器/法术伤害倍率", &Config::Balance.fStatBonusDamageMult, 0.02f, 2.0f, T1, "%.2fx");
                 ImGuiEx::SliderF("负重倍率", &Config::Balance.fStatBonusCarryWeightMult, 0.02f, 2.0f, T3, "%.2fx");

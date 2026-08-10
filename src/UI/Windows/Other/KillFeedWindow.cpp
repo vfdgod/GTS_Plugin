@@ -191,7 +191,7 @@ namespace GTS {
 			entry->attacker = a_attacker->GetName();
 		}
 
-		std::string DeathTypeStr = "[World]";
+		std::string DeathTypeStr = "[环境]";
 
 		if (a_attacker) {
 
@@ -199,69 +199,77 @@ namespace GTS {
 
 				case DeathType::kShrunkToNothing:
 				{
-					DeathTypeStr = "Shrunk To Nothing";
+					DeathTypeStr = "缩小到消失";
 					break;
 				}
 				case DeathType::kVoreAbsorbed:
 				case DeathType::kAbsorbed:
 				case DeathType::kBreastAbsorbed:
 				{
-					DeathTypeStr = "Absorbed";
+					DeathTypeStr = RandomBool() ? "吞没" : "吸收";
 					break;
 				}
 				case DeathType::kThighSuffocated:
+				{
+					DeathTypeStr = "窒息";
+					break;
+				}
 				case DeathType::kBreastSuffocated:
 				{
-					DeathTypeStr = "Suffocated";
+					DeathTypeStr = "胸部窒息";
 					break;
 				}
 				case DeathType::kButtCrushed:
 				{
-					DeathTypeStr = "Butt Crushed";
+					DeathTypeStr = "臀部碾压";
 					break;
 				}
 				case DeathType::kThighCrushed:
 				{
-					DeathTypeStr = "Thigh Crushed";
+					DeathTypeStr = "大腿碾压";
+					break;
+				}
+				case DeathType::kBreastCrushed:
+				{
+					DeathTypeStr = "胸部碾压";
 					break;
 				}
 				case DeathType::kCrushed:
-				case DeathType::kBreastCrushed:
 				case DeathType::kGrabCrushed:
 				case DeathType::kFingerCrushed:
 				{
-					DeathTypeStr = "Crushed";
+					DeathTypeStr = "碾压";
 					break;
 				}
 				case DeathType::kHugCrushed:
 				{
-					DeathTypeStr = "Hug Crushed";
+					DeathTypeStr = "拥抱碾压";
 					break;
 				}
 				case DeathType::kThighSandwiched:
 				{
-					DeathTypeStr = "Sandwiched";
+					DeathTypeStr = "腿夹";
 					break;
 				}
 				case DeathType::kGrinded:
 				case DeathType::kThighGrinded:
 				{
-					DeathTypeStr = "Pulverized";
+					DeathTypeStr = "碾磨";
 					break;
 				}
 				case DeathType::kErasedFromExistence:
 				{
-					DeathTypeStr = "Erased";
+					DeathTypeStr = "抹除";
 					break;
 				}
 				case DeathType::kKicked:
 				{
-					DeathTypeStr = "Kicked";
+					DeathTypeStr = "踢杀";
 					break;
 				}
 				case DeathType::kEaten:
 				{
-					DeathTypeStr = "Vored";
+					DeathTypeStr = "吞食";
 					break;
 				}
 				//Generic "Killed"
@@ -270,7 +278,7 @@ namespace GTS {
 				case DeathType::kVanillaEvt:
 				case DeathType::kOtherSources:
 				{
-					DeathTypeStr = "Killed";
+					DeathTypeStr = "击杀";
 					break;
 				}
 			}

@@ -32,23 +32,7 @@ namespace GTS {
                 ImGui::Spacing();
 			}
 		}
-        //------ Visuals
-
-        ImUtil_Unique
-		{
-
-	            PSString T0 = "决定目标生命值低于碾碎阈值时触发处决动画的额外概率。\n"
-	                        "总概率不会超过 100%；设为 0 可关闭。";
-	            PSString T1 = "决定目标即将死亡时触发处决动画的概率。\n"
-	                        "总概率不会超过 100%；设为 0 可关闭。";
-
-	            if (ImGui::CollapsingHeader("体型处决动画", ImUtil::HeaderFlagsDefaultOpen)) {
-	                ImGuiEx::SliderF("低于碾碎阈值时的概率", &Config::General.fKillMoveChance_Crush, 0.0f, 100.0f, T0, "%.0f%%");
-	                ImGuiEx::SliderF("死亡时的概率", &Config::General.fKillMoveChance_Death, 0.0f, 100.0f, T1, "%.0f%%");
-                ImGui::Spacing();
-            }
-        }
-		//------ Visuals
+			//------ Visuals
 
         ImUtil_Unique
 		{
