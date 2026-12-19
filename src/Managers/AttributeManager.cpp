@@ -3,7 +3,9 @@
 #include "Config/Config.hpp"
 
 #include "Managers/Damage/TinyCalamity.hpp"
+#include "Managers/Perks/ShrinkingGaze.hpp"
 #include "Managers/GTSSizeManager.hpp"
+#include "Extensions/ShrinkPostProcess.hpp"
 
 using namespace REL;
 using namespace GTS;
@@ -93,9 +95,16 @@ namespace {
 
 	void UpdateActors(Actor* actor) {
 		if (actor) {
+			Ext::UpdateShrinkPostProcess(actor);
 			ManagePerkBonuses(actor);
-			if (actor->IsPlayerRef()) {
+			if (actor->IsPlayerRef() || IsTeammate(actor)) {
 				TinyCalamity_BonusSpeed(actor); // Manages SMT bonuses
+				if (!TinyCalamitySprintBoostActive(actor)) {
+					AttributeManager::OverrideSMTBonus(actor, 0.0f);
+				}
+				if (TinyCalamityCoreActive(actor) && TinyCalamityHasShrinkingGaze(actor)) {
+					StartShrinkingGaze(actor);
+				}
 			}
 		}
 	}
@@ -123,11 +132,15 @@ namespace GTS {
 		}
 	}
 
-	void AttributeManager::OverrideSMTBonus(float Value) {
-		auto ActorAttributes = Persistent::GetActorData(PlayerCharacter::GetSingleton());
+	void AttributeManager::OverrideSMTBonus(Actor* actor, float Value) {
+		auto ActorAttributes = Persistent::GetActorData(actor);
 		if (ActorAttributes) {
 			ActorAttributes->fSMTRunSpeed = Value;
 		}
+	}
+
+	void AttributeManager::OverrideSMTBonus(float Value) {
+		OverrideSMTBonus(PlayerCharacter::GetSingleton(), Value);
 	}
 
 	float AttributeManager::GetAttributeBonus(Actor* actor, ActorValue av) {
@@ -157,7 +170,7 @@ namespace GTS {
 				float might = 1.0f + Potion_GetMightBonus(actor);
 
 				if (actor->IsPlayerRef() || IsTeammate(actor)) {
-					if (TinyCalamityActive(actor)) {
+					if (TinyCalamityAttributeBoostActive(actor)) {
 						scale += 1.0f * (GetCalamityPowerLevelScaled(actor, 1.25f) * GetCalamityPowerLevelScaled(actor, 1.25f));
 					}
 					if (actor->AsActorState()->IsSprinting() && Runtime::HasPerk(actor, Runtime::PERK.GTSPerkSprintDamageMult1)) {
@@ -177,7 +190,7 @@ namespace GTS {
 
 				float might = 1.0f + Potion_GetMightBonus(actor);
 
-				if (TinyCalamityActive(actor)) {
+				if (TinyCalamityAttributeBoostActive(actor)) {
 					scale += 2.0f + GetCalamityPowerLevel(actor);
 				}
 				if (scale > 1.0f) {
@@ -201,7 +214,7 @@ namespace GTS {
 			}
 
 			case ActorValue::kAttackDamageMult: {
-				if (TinyCalamityActive(actor)) {
+				if (TinyCalamityAttributeBoostActive(actor)) {
 					scale += 1.0f * GetCalamityPowerLevelScaled(actor, 1.25f);
 				}
 				const float BonusDamageMult = Config::Balance.fStatBonusDamageMult;

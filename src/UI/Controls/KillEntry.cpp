@@ -2,6 +2,7 @@
 
 #include "UI/Core/ImColorUtils.hpp"
 #include "UI/Core/ImFontManager.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace ImGuiEx {
 
@@ -18,7 +19,10 @@ namespace ImGuiEx {
 
             std::string Result = a_text;
             while (!Result.empty()) {
-                Result.pop_back();
+                // Pop a full UTF-8 codepoint instead of splitting multi-byte characters
+                do {
+                    Result.pop_back();
+                } while (!Result.empty() && (static_cast<unsigned char>(Result.back()) & 0xC0) == 0x80);
                 if (ImGui::CalcTextSize(Result.c_str()).x + EllipsisWidth <= a_maxWidth) {
                     return Result + Ellipsis;
                 }
@@ -45,7 +49,7 @@ namespace ImGuiEx {
             fade = ImClamp(fade, 0.0f, 1.0f);
         }
 
-        std::string KilledBy = entry->type;
+        std::string KilledBy = GTS::L10n::TextStr(entry->type);
 
         ImVec4 attackerColor = ImUtil::Colors::CompensateForDarkColors(ImGui::ColorConvertU32ToFloat4(a_style.attackerCol), 0.3f);
         attackerColor.w = fade * alpha;

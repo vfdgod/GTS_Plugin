@@ -280,6 +280,12 @@ namespace GTS {
 
 		if (BeginNewActionTimer.ShouldRun()) {
 
+			if (Config::Extensions.SizeLimit.bFollowersGTOnly) {
+				for (const auto& Actor : find_actors()) {
+					AttackManager::PreventAttacks(Actor, nullptr);
+				}
+			}
+
 			//Reset attack blocking
 			if (!AISettings.bEnableActionAI) {
 				for (const auto& Actor : find_actors()) {
@@ -334,7 +340,7 @@ namespace GTS {
 
 		//----------- WRATHFUL CALAMITY
 
-		if (AISettings.WrathfulCalamity.bEnableAction && TinyCalamityActive(a_Performer)) {
+		if (AISettings.WrathfulCalamity.bEnableAction && TinyCalamityCoreActive(a_Performer)) {
 			CanCalamity = VoreController::GetSingleton().GetVoreTargetsInFront(a_Performer, 1, true);  // This action supports only ONE actor
 			if (!CanCalamity.empty() && !IsActionOnCooldown(a_Performer, CooldownSource::Misc_TinyCalamity_WrathfulCalamity)) { 
 				StartableActions.emplace(ActionType::kWrathfulCalamity, static_cast<int>(AISettings.WrathfulCalamity.fProbability));
@@ -362,18 +368,28 @@ namespace GTS {
 		//----------- STOMP
 		//----------- KICK/SWIPE
 
-		if (AISettings.Stomp.bEnableAction || AISettings.KickSwipe.bEnableAction) {
-			CanStompKickSwipe = StompKickSwipeAI_FilterList(a_Performer, PreyList);
+		std::vector<Actor*> CanStomp = {};
+		std::vector<Actor*> CanKickSwipe = {};
 
+		if (AISettings.Stomp.bEnableAction || AISettings.KickSwipe.bEnableAction) {
 			if (AISettings.Stomp.bEnableAction) {
-				if (!CanStompKickSwipe.empty()) {
+				CanStomp = StompKickSwipeAI_FilterList(a_Performer, PreyList, true);
+				if (!CanStomp.empty()) {
 					StartableActions.emplace(ActionType::kStomps, static_cast<int>(AISettings.Stomp.fProbability));
 				}
 			}
 
 			if (AISettings.KickSwipe.bEnableAction) {
-				if (!CanStompKickSwipe.empty()) {
+				CanKickSwipe = StompKickSwipeAI_FilterList(a_Performer, PreyList, false);
+				if (!CanKickSwipe.empty()) {
 					StartableActions.emplace(ActionType::kKicks, static_cast<int>(AISettings.KickSwipe.fProbability));
+				}
+			}
+
+			CanStompKickSwipe = CanStomp;
+			for (Actor* prey : CanKickSwipe) {
+				if (std::ranges::find(CanStompKickSwipe, prey) == CanStompKickSwipe.end()) {
+					CanStompKickSwipe.push_back(prey);
 				}
 			}
 		}
@@ -484,8 +500,8 @@ namespace GTS {
 
 				logger::trace("AI Starting kStomps Action");
 
-				if (!CanStompKickSwipe.empty()) {
-					StompAI_Start(a_Performer, CanStompKickSwipe.front());
+				if (!CanStomp.empty()) {
+					StompAI_Start(a_Performer, CanStomp.front());
 				}
 
 				return true;
@@ -494,7 +510,7 @@ namespace GTS {
 
 				logger::trace("AI Starting kKicks Action");
 
-				if (!CanStompKickSwipe.empty()) {
+				if (!CanKickSwipe.empty()) {
 					KickSwipeAI_Start(a_Performer);
 				}
 

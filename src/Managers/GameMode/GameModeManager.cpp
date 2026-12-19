@@ -598,7 +598,7 @@ namespace GTS {
 			return;
 		}
 
-		if (!TinyCalamityActive(actor)) {
+		if (!TinyCalamityCoreActive(actor)) {
             ApplyGameMode(actor, GameMode, BaseGrowhtRate / 2, BaseShrinkRate);
         }
 	}

@@ -1,5 +1,6 @@
 #include "UI/Core/ImCategoryContainer.hpp"
 #include "UI/Core/ImUtil.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace GTS {
 
@@ -21,7 +22,7 @@ namespace GTS {
 
         for (auto& category : m_categories) {
             if (!category.get()->IsVisible()) continue;
-            auto len = ImGui::CalcTextSize(category.get()->GetTitle().c_str());
+            auto len = ImGui::CalcTextSize(GTS::L10n::Text(category.get()->GetTitle().c_str()));
             longest = std::max(len.x + paddingX, longest);
         }
 

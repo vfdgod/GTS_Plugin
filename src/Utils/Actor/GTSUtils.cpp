@@ -730,12 +730,37 @@ namespace GTS {
 	}
 
 	void DoDamageEffect(Actor* giant, float damage, float radius, int random, float bonedamage, FootEvent kind, float crushmult, DamageSource Cause, bool ignore_rotation) {
+		DoDamageEffect(giant, damage, radius, random, bonedamage, kind, crushmult, Cause, ignore_rotation, FootActionDamageLimitKind::None);
+	}
+
+	void DoDamageEffect(Actor* giant, float damage, float radius, int random, float bonedamage, FootEvent kind, float crushmult, DamageSource Cause, bool ignore_rotation, FootActionDamageLimitKind damage_limit_kind) {
 		if (kind == FootEvent::Left) {
-			CollisionDamage::DoFootCollision(giant, damage, radius, random, bonedamage, crushmult, Cause, false, false, ignore_rotation, true);
+			CollisionDamage::DoFootCollision(giant, damage, radius, random, bonedamage, crushmult, Cause, false, false, ignore_rotation, true, damage_limit_kind);
 		}
 		if (kind == FootEvent::Right) {
-			CollisionDamage::DoFootCollision(giant, damage, radius, random, bonedamage, crushmult, Cause, true, false, ignore_rotation, true);
+			CollisionDamage::DoFootCollision(giant, damage, radius, random, bonedamage, crushmult, Cause, true, false, ignore_rotation, true, damage_limit_kind);
 		}
+	}
+
+	float LimitSizeDamageToMaxHealthPercent(Actor* attacker, Actor* receiver, float value, float max_health_percent) {
+		if (!attacker || !receiver || value <= 0.0f || max_health_percent <= 0.0f) {
+			return value;
+		}
+
+		const float max_health = GetMaxAV(receiver, ActorValue::kHealth);
+		if (max_health <= 0.0f) {
+			return value;
+		}
+
+		const float levelbonus = 1.0f + ((GetGtsSkillLevel(attacker) * 0.01f) * 0.50f);
+		const float damage_multiplier = levelbonus * Config::Balance.fSizeDamageMult;
+		if (damage_multiplier <= 0.0f) {
+			return value;
+		}
+
+		const float percent = std::clamp(max_health_percent, 0.0f, 100.0f) * 0.01f;
+		const float raw_damage_cap = (max_health * percent) / damage_multiplier;
+		return std::min(value, raw_damage_cap);
 	}
 
 	void InflictSizeDamage(Actor* attacker, Actor* receiver, float value, bool record_highestDamage) {
@@ -867,8 +892,8 @@ namespace GTS {
 	}
 
 	void AddSMTDuration(Actor* actor, float duration, bool perk_check) {
-		if (TinyCalamityActive(actor)) {
-			if (!perk_check || Runtime::HasPerk(actor, Runtime::PERK.GTSPerkTinyCalamityRefresh)) {
+		if (TinyCalamityCoreActive(actor)) {
+			if (!perk_check || TinyCalamityHasRefresh(actor)) {
 				auto transient = Transient::GetActorData(actor);
 				if (transient) {
 					transient->SMTBonusDuration += duration / GetCalamityPowerLevelScaled(actor, 0.5f);
@@ -983,7 +1008,7 @@ namespace GTS {
 		if (DarkArts1) {
 			giant->AsActorValueOwner()->RestoreActorValue(ACTOR_VALUE_MODIFIER::kDamage, ActorValue::kHealth, 8.0f);
 		}
-		if (DarkArts2 && (IsGrowthSpurtActive(giant) || TinyCalamityActive(giant))) {
+		if (DarkArts2 && (IsGrowthSpurtActive(giant) || TinyCalamityCoreActive(giant))) {
 			shrinkpower *= 1.40f;
 		}
 
@@ -1009,7 +1034,7 @@ namespace GTS {
 	}
 
 	void ShrinkUntil(Actor* giant, Actor* tiny, float expected, float halflife, bool animation) {
-		if (TinyCalamityActive(giant)) {
+		if (TinyCalamityCoreActive(giant)) {
 			float Adjustment_Gts = GetSizeFromBoundingBox(giant);
 			float Adjustment_Tiny = GetSizeFromBoundingBox(tiny);
 			float predscale = get_visual_scale(giant) * Adjustment_Gts;

@@ -1,6 +1,7 @@
 #include "UI/Controls/CollapsingTabHeader.hpp"
 
 #include "Text.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace ImGuiEx {
 
@@ -100,7 +101,8 @@ namespace ImGuiEx {
 	            continue;
             }
 
-            const float textWidth = ImGui::CalcTextSize(tab.label.c_str()).x;
+            const char* displayLabel = GTS::L10n::Text(tab.label.c_str());
+            const float textWidth = ImGui::CalcTextSize(displayLabel).x;
             const float width = textWidth + style.FramePadding.x * 4.0f;
             tabWidths.push_back(width);
             totalTabWidth += width;
@@ -169,7 +171,9 @@ namespace ImGuiEx {
         const ImU32 text_col = ImGui::GetColorU32(ImGuiCol_Text);
         ImGui::RenderArrow(drawList, arrow_pos, text_col, isOpen ? ImGuiDir_Down : ImGuiDir_Right, 1.0f);
 
-        const std::string& headerText = !headerLabelExtra.empty() && isDisabled ? headerLabel + " - " + headerLabelExtra : headerLabel;
+        const std::string localizedHeader = GTS::L10n::TextStr(headerLabel);
+        const std::string localizedExtra = headerLabelExtra.empty() ? std::string{} : GTS::L10n::TextStr(headerLabelExtra);
+        const std::string headerText = !localizedExtra.empty() && isDisabled ? localizedHeader + " - " + localizedExtra : localizedHeader;
         ImGui::RenderText(text_pos, headerText.c_str());
 
         // Tabs
@@ -217,13 +221,14 @@ namespace ImGuiEx {
 	                    activeTab = i;
                     }
 
-                    const ImVec2 textSize = ImGui::CalcTextSize(tabs[i].label.c_str());
+                    const char* displayTabLabel = GTS::L10n::Text(tabs[i].label.c_str());
+                    const ImVec2 textSize = ImGui::CalcTextSize(displayTabLabel);
                     const ImVec2 tabTextPos = {
                         tabMin.x + ((tabMax.x - tabMin.x) - textSize.x) * 0.5f,
                         tabMin.y + ((tabMax.y - tabMin.y) - textSize.y) * 0.5f
                     };
 
-                    TextShadowEx(tabTextPos, tabs[i].label.c_str());
+                    TextShadowEx(tabTextPos, "%s", displayTabLabel);
                     currentX += tabWidth;
                     visibleTabIndex++;
                 }

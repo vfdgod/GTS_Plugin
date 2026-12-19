@@ -1,5 +1,6 @@
 #include "Hooks/Actor/ActorEquipManager.hpp"
 #include "Managers/RipClothManager.hpp"
+#include "Extensions/ShrinkPostProcess.hpp"
 #include "Hooks/Util/HookUtil.hpp"
 
 namespace Hooks {
@@ -13,6 +14,11 @@ namespace Hooks {
 			{
 				GTS_PROFILE_ENTRYPOINT("ActorEquipManager::EquipObject");
 				if (GTS::ClothManager::ShouldPreventReEquip(a_actor, a_object)) {
+					allow = false;
+				}
+				if (GTS::Ext::ShouldForceFollowerGTActions(a_actor) &&
+					a_object &&
+					a_object->GetFormType() == RE::FormType::Weapon) {
 					allow = false;
 				}
 			}

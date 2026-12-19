@@ -26,7 +26,7 @@ namespace {
 						AnimationManager::StartAnim("SBO_ProneOff", player);
 					}
 				} else if (as_str == activate) {
-					if (TinyCalamityActive(player)) {
+					if (TinyCalamityCoreActive(player)) {
 						auto preys = VoreController::GetSingleton().GetVoreTargetsInFront(player, 1);
 						if (TinyCalamity_WrathfulCalamity(player, preys)) {
 							allow = false;

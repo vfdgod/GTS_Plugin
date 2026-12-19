@@ -24,6 +24,7 @@ enum class LInputCategory_t : uint8_t {
 	kCamera,
 	kAbility,
 	kMisc,
+	kExtension,
 
 	kTotal
 };
@@ -89,7 +90,8 @@ namespace Strings::Keybinds {
 		"(Grabs) Cleavage",
 		"Camera",
 		"Abilities / Perks",
-		"Other"
+		"Other",
+		"Extensions"
 	};
 
 	static_assert(std::size(CategoryNames) == static_cast<size_t>(LInputCategory_t::kTotal));
@@ -1425,7 +1427,40 @@ namespace GTS {
 		        .Duration   = 1.0f,
 		        .BlockInput = "Never"
 		    }
+        },
+        {
+			.UICategory    = LInputCategory_t::kExtension,
+			.AdvFeature    = false,
+			.UIName        = "移动缩小目标到附近",
+			.UIDescription = "把搜索范围内、已经缩小过的角色移动到你附近，并让他们短暂停步。",
+			.Event = {
+		        .Event      = "RecallShrunkenActors",
+		        .Keys       = {"NUMPAD0"},
+		        .Trigger    = "Once",
+		        .BlockInput = "Never"
+		    }
+        },
+        {
+			.UICategory    = LInputCategory_t::kExtension,
+			.AdvFeature    = false,
+			.UIName        = "体型上限规则开关",
+			.UIDescription = "快速启用或关闭扩展页的体型上限规则。",
+			.Event = {
+		        .Event      = "ToggleSizeLimitRules",
+		        .Keys       = {"NUMPAD9"},
+		        .Trigger    = "Once",
+		        .BlockInput = "Never"
+		    }
         }
 		
     };
+
+	inline bool IsExtensionInputEvent(const std::string& a_event) {
+		for (const auto& item : DefaultEvents) {
+			if (item.Event.Event == a_event) {
+				return item.UICategory == LInputCategory_t::kExtension;
+			}
+		}
+		return false;
+	}
 }

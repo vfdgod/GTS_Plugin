@@ -61,6 +61,16 @@ if(GTS_BUILD_DISTRIBUTION)
       )
     endif()
 
+    # Copy Localization directory
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/distribution/Localization")
+      add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+                "${CMAKE_CURRENT_SOURCE_DIR}/distribution/Localization"
+                "${DEPLOY_DIR}/GTSPlugin/Localization"
+        COMMENT "Copying Localization directory to deployment"
+      )
+    endif()
+
     # Clean output DLLs and PDBs
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/distribution")
       file(GLOB_RECURSE OUTPUT_DLLS "${CMAKE_CURRENT_SOURCE_DIR}/distribution/Plugin-*/*.dll")

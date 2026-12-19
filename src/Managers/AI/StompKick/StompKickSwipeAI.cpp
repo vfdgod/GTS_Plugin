@@ -5,6 +5,7 @@
 #include "Managers/Animation/AnimationManager.hpp"
 #include "Managers/Animation/Stomp_Under.hpp"
 #include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
+#include "Extensions/StompAssist.hpp"
 
 
 using namespace GTS;
@@ -48,7 +49,7 @@ namespace {
 		return true;
 	}
 
-	bool CanStomp(Actor* a_Pred, Actor* a_Prey) {
+	bool CanStomp(Actor* a_Pred, Actor* a_Prey, bool a_UseStompAssistFix) {
 
 		if (a_Pred == a_Prey) {
 			return false;
@@ -75,11 +76,19 @@ namespace {
 		}
 
 		float prey_distance = (a_Pred->GetPosition() - a_Prey->GetPosition()).Length();
-		if (a_Pred->IsPlayerRef() && prey_distance <= (MINIMUM_STOMP_DISTANCE * PredScale * bonus) && SizeDiff < MINIMUM_STOMP_SCALE_RATIO) {
+		float max_distance = MINIMUM_STOMP_DISTANCE * PredScale * bonus;
+		if (a_Pred->IsPlayerRef() && prey_distance <= max_distance && SizeDiff < MINIMUM_STOMP_SCALE_RATIO) {
 			return false;
 		}
 
-		if (prey_distance <= (MINIMUM_STOMP_DISTANCE * PredScale * bonus) && SizeDiff > MINIMUM_STOMP_SCALE_RATIO) { // We don't want the Stomp to be too close
+		if (a_UseStompAssistFix) {
+			const float assistDistance = Ext::GetStompAssistSearchDistance(a_Pred) * bonus;
+			const float assistSizeThreshold = Ext::GetStompAssistSizeThreshold();
+			const float checkDistance = assistDistance > 0.0f ? assistDistance : max_distance;
+			return prey_distance <= checkDistance && SizeDiff >= assistSizeThreshold;
+		}
+
+		if (prey_distance <= max_distance && SizeDiff > MINIMUM_STOMP_SCALE_RATIO) { // We don't want the Stomp to be too close
 			return true;
 		}
 
@@ -113,8 +122,14 @@ namespace {
 		const std::string_view StompType_L = UnderStomp ? "UnderStompStrongLeft" : "StrongStompLeft";
 
 		if (!Left) {
+			if (Config::Extensions.StompAssist.bAIStompKickFix) {
+				Ext::TryStompAssist(a_Performer, true, Ext::StompAssistAction::Strong, a_Prey);
+			}
 			AnimationManager::StartAnim(StompType_R, a_Performer);
 		} else {
+			if (Config::Extensions.StompAssist.bAIStompKickFix) {
+				Ext::TryStompAssist(a_Performer, false, Ext::StompAssistAction::Strong, a_Prey);
+			}
 			AnimationManager::StartAnim(StompType_L, a_Performer);
 		}
 	}
@@ -127,8 +142,14 @@ namespace {
 		const std::string_view StompType_L = UnderStomp ? "UnderStompLeft" : "StompLeft";
 
 		if (!Left) {
+			if (Config::Extensions.StompAssist.bAIStompKickFix) {
+				Ext::TryStompAssist(a_Performer, true, Ext::StompAssistAction::Normal, a_Prey);
+			}
 			AnimationManager::StartAnim(StompType_R, a_Performer);
 		} else {
+			if (Config::Extensions.StompAssist.bAIStompKickFix) {
+				Ext::TryStompAssist(a_Performer, false, Ext::StompAssistAction::Normal, a_Prey);
+			}
 			AnimationManager::StartAnim(StompType_L, a_Performer);
 		}
 	}
@@ -141,8 +162,14 @@ namespace {
 
 		Utils_UpdateHighHeelBlend(a_Performer, false);
 		if (!Left) {
+			if (Config::Extensions.StompAssist.bAIStompKickFix && !UnderTrample) {
+				Ext::TryStompAssist(a_Performer, true, Ext::StompAssistAction::Trample, a_Prey);
+			}
 			AnimationManager::StartAnim(TrampleType_R, a_Performer);
 		} else {
+			if (Config::Extensions.StompAssist.bAIStompKickFix && !UnderTrample) {
+				Ext::TryStompAssist(a_Performer, false, Ext::StompAssistAction::Trample, a_Prey);
+			}
 			AnimationManager::StartAnim(TrampleType_L, a_Performer);
 		}
 	}
@@ -150,7 +177,7 @@ namespace {
 
 namespace GTS {
 
-	std::vector<Actor*> StompKickSwipeAI_FilterList(Actor* a_Pred, const std::vector<Actor*>& a_PotentialPrey) {
+	std::vector<Actor*> StompKickSwipeAI_FilterList(Actor* a_Pred, const std::vector<Actor*>& a_PotentialPrey, bool a_UseStompAssistFix) {
 		if (!a_Pred) {
 			return {};
 		}
@@ -159,6 +186,8 @@ namespace GTS {
 		if (!CharacterController) {
 			return {};
 		}
+
+		const bool useStompAssistFix = a_UseStompAssistFix && Config::Extensions.StompAssist.bAIStompKickFix;
 
 		NiPoint3 PredPosition = a_Pred->GetPosition();
 		auto PreyList = a_PotentialPrey;
@@ -171,9 +200,13 @@ namespace GTS {
 		});
 
 		// Filter out invalid targets
-		std::erase_if(PreyList, [a_Pred](auto idxPrey) {
-			return !CanStomp(a_Pred, idxPrey);
+		std::erase_if(PreyList, [a_Pred, useStompAssistFix](auto idxPrey) {
+			return !CanStomp(a_Pred, idxPrey, useStompAssistFix);
 		});
+
+		if (useStompAssistFix) {
+			return GetMaxActionableTinyCount(a_Pred, PreyList);
+		}
 
 		// Filter out actors not in front
 		auto ActorAngle = a_Pred->data.angle.z;

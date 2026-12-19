@@ -37,6 +37,16 @@ namespace GTS {
 	bool IsBlacklisted(Actor* actor);
 	bool IsGTSTeammate(Actor* actor);
 	bool TinyCalamityActive(Actor* giant);
+	bool TinyCalamityCoreActive(Actor* giant);
+	bool TinyCalamitySprintBoostActive(Actor* giant);
+	bool TinyCalamityActionBoostActive(Actor* giant);
+	bool TinyCalamityShrinkBoostActive(Actor* giant);
+	bool TinyCalamityAttributeBoostActive(Actor* giant);
+	bool TinyCalamityHasRefresh(Actor* giant);
+	bool TinyCalamityHasAug(Actor* giant);
+	bool TinyCalamityHasSizeSteal(Actor* giant);
+	bool TinyCalamityHasRage(Actor* giant);
+	bool TinyCalamityHasShrinkingGaze(Actor* giant);
 	bool TinyCalamity_ShouldShrinkFirst(Actor* giant, Actor* tiny, float size_diff_requirement, float shrink_until, float shrink_rate_normal, float shrink_rate_sneak);
 
 }

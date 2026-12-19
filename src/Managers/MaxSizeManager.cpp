@@ -1,5 +1,6 @@
 #include "Managers/MaxSizeManager.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/SizeLimitRules.hpp"
 #include "Utils/Actions/ButtCrushUtils.hpp"
 
 using namespace GTS;
@@ -7,7 +8,7 @@ using namespace GTS;
 namespace SizeOverride {
 
 	bool SizeOverrideEnabled() {
-		return !Config::Balance.bBalanceMode && Persistent::UnlockMaxSizeSliders.value;
+		return !Ext::SizeLimitRulesActive() && !Config::Balance.bBalanceMode && Persistent::UnlockMaxSizeSliders.value;
 	}
 
 	void MassMode_ApplySizeOverride(Actor* a_actor, float& GetLimit) {
@@ -91,7 +92,7 @@ namespace {
 
 		if (auto data = Persistent::GetActorData(actor); data) {
 			float ExtraMagicSize = data->fExtraPotionMaxScale * MassMode_ElixirPowerMultiplier;
-			float MaxSize = data->fSizeLimit; // Cap max size through normal size rules
+			float MaxSize = std::max(data->fSizeLimit, NaturalScale); // Cap max size through normal size rules (safe clamp)
 			float size_calc = NaturalScale + data->fMassBasedLimit + ExtraMagicSize;
 
 			// Multiplying MassBasedSizeLimit by Natural Scale is a bad idea, it messes up max scaling with level 100 perk, displays 32x out of 34x
@@ -158,29 +159,47 @@ namespace GTS {
 		}*/
 
         float TotalLimit = GetLimit;
+        float OverrideLimit = 0.0f;
+        bool HasOverrideLimit = false;
+        bool LockToNatural = false;
 
-		if (IsSizeUnlocked()) {
-			float OverrideLimit = 0.0f;
-			if (a_actor->IsPlayerRef()) {
-				OverrideLimit = Config::Balance.fMaxPlayerSizeOverride;
-			}
-			else if (IsTeammate(a_actor)) {
-				OverrideLimit = Config::Balance.fMaxFollowerSize;
-			}
-			else {
-				OverrideLimit = Config::Balance.fMaxOtherSize;
-			}
+        if (Ext::SizeLimitRulesActive()) {
+            const auto resolvedRule = Ext::ResolveSizeLimitRuleForActor(a_actor);
+            OverrideLimit = resolvedRule.OverrideLimit;
+            LockToNatural = resolvedRule.LockToNatural;
+            if (resolvedRule.HasOverrideLimit && OverrideLimit > Ext::kSizeOverrideMin) {
+                TotalLimit = OverrideLimit;
+                HasOverrideLimit = true;
+            }
+        }
+        else if (IsSizeUnlocked()) {
+            float LegacyOverride = 0.0f;
+            if (a_actor->IsPlayerRef()) {
+                LegacyOverride = Config::Balance.fMaxPlayerSizeOverride;
+            }
+            else if (IsTeammate(a_actor)) {
+                LegacyOverride = Config::Balance.fMaxFollowerSize;
+            }
+            else {
+                LegacyOverride = Config::Balance.fMaxOtherSize;
+            }
 
-			if (OverrideLimit > 0.05f) {
-				TotalLimit = OverrideLimit * NaturalScale;
-			}
-		}
+            if (LegacyOverride > 0.05f) {
+                TotalLimit = LegacyOverride * NaturalScale;
+            }
+        }
 
 		Ench_Potions_ApplyBonuses(a_actor, TotalLimit); // Apply after size override, else Butt Crush growth won't be able to surpass size limit for example
 
 		if (get_max_scale(a_actor) < TotalLimit + Endless || get_max_scale(a_actor) > TotalLimit + Endless) {
 			set_max_scale(a_actor, TotalLimit);
 		}
+
+        if (LockToNatural && get_target_scale(a_actor) < NaturalScale - Ext::kSizeOverrideRestoreEps) {
+            set_target_scale(a_actor, NaturalScale);
+        }
+
+        Ext::UpdateSizeOverrideRestore(a_actor, Transient::GetActorData(a_actor), OverrideLimit, HasOverrideLimit);
 		
     }
 
@@ -262,6 +281,14 @@ namespace GTS {
 	}
 
 	void VisualScale_CheckForSizeAdjustment(Actor* actor, float& ScaleMult) {
+		if (Ext::SizeLimitRulesActive()) {
+			const float SizeLimit = Ext::GetConfiguredSizeLimitForActor(actor);
+			if (SizeLimit > Ext::kSizeOverrideMin) {
+				const float NaturalScale = std::max(get_natural_scale(actor, true), 0.001f);
+				ScaleMult = std::clamp(SizeLimit / NaturalScale, 0.0f, 1.0f);
+			}
+			return;
+		}
 		if (IsSizeUnlocked()) {
 			const float PCLimit = Config::Balance.fMaxPlayerSizeOverride;
 			const float NPCLimit = Config::Balance.fMaxOtherSize;

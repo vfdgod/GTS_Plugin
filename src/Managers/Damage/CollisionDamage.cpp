@@ -21,6 +21,34 @@
 
 using namespace GTS;
 
+namespace {
+	float GetFootActionDamageLimitPercent(FootActionDamageLimitKind damageLimitKind) {
+		const auto& cfg = Config::Extensions.FootActionDamageLimit;
+		if (!cfg.bEnable) {
+			return 0.0f;
+		}
+
+		bool enabled = false;
+		switch (damageLimitKind) {
+			case FootActionDamageLimitKind::NormalStomp:
+				enabled = cfg.bNormal;
+				break;
+			case FootActionDamageLimitKind::StrongStomp:
+				enabled = cfg.bStrong;
+				break;
+			case FootActionDamageLimitKind::Trample:
+				enabled = cfg.bTrample;
+				break;
+			default:
+				break;
+		}
+
+		return enabled
+			? std::clamp(cfg.fMaxHealthPercent, 1.0f, 100.0f)
+			: 0.0f;
+	}
+}
+
 namespace GTS {
 	float CollisionDamage::ToHavok() {
 		const float toHavok = 1.0f / *reinterpret_cast<const float*>(RE::Offset::Havok::WorldScaleInverse.address());
@@ -75,7 +103,7 @@ namespace GTS {
 		return false;
 	}
 	// Safer optimization that preserves original behavior
-	void CollisionDamage::DoFootCollision(Actor* actor, float damage, float radius, int random, float bbmult, float crush_threshold, DamageSource Cause, bool Right, bool ApplyCooldown, bool ignore_rotation, bool SupportCalamity) {
+	void CollisionDamage::DoFootCollision(Actor* actor, float damage, float radius, int random, float bbmult, float crush_threshold, DamageSource Cause, bool Right, bool ApplyCooldown, bool ignore_rotation, bool SupportCalamity, FootActionDamageLimitKind damage_limit_kind) {
 		GTS_PROFILE_ENTRYPOINT("CollisionDamage::DoFootCollision");
 		if (!actor) return;
 		
@@ -147,18 +175,18 @@ namespace GTS {
 				if (ApplyCooldown) {
 					if (!IsActionOnCooldown(otherActor, CooldownSource::Damage_Thigh)) {
 						Utils_PushCheck(actor, otherActor, Get_Bone_Movement_Speed(actor, Cause));
-						DoSizeDamage(actor, otherActor, damage, bbmult, crush_threshold, random, Cause, true);
+						DoSizeDamage(actor, otherActor, damage, bbmult, crush_threshold, random, Cause, true, damage_limit_kind);
 						ApplyActionCooldown(otherActor, CooldownSource::Damage_Thigh);
 					}
 				} else {
 					Utils_PushCheck(actor, otherActor, Get_Bone_Movement_Speed(actor, Cause));
-					DoSizeDamage(actor, otherActor, damage, bbmult, crush_threshold, random, Cause, true);
+					DoSizeDamage(actor, otherActor, damage, bbmult, crush_threshold, random, Cause, true, damage_limit_kind);
 				}
 			}
 		}
 	}
 
-	void CollisionDamage::DoSizeDamage(Actor* giant, Actor* tiny, float damage, float bbmult, float crush_threshold, int random, DamageSource Cause, bool apply_damage) { // Applies damage and crushing
+	void CollisionDamage::DoSizeDamage(Actor* giant, Actor* tiny, float damage, float bbmult, float crush_threshold, int random, DamageSource Cause, bool apply_damage, FootActionDamageLimitKind damage_limit_kind) { // Applies damage and crushing
 		GTS_PROFILE_SCOPE("CollisionDamage: DoSizeDamage");
 		if (!giant) {
 			return;
@@ -177,6 +205,7 @@ namespace GTS {
 		}
 		float size_difference = get_scale_difference(giant, tiny, SizeType::VisualScale, false, true);
 		float damage_result = CalculateSizeDamage(giant, tiny, Cause, damage); // <--- GetCalamityPowerLevel is applied here
+		damage_result = LimitSizeDamageToMaxHealthPercent(giant, tiny, damage_result, GetFootActionDamageLimitPercent(damage_limit_kind));
 		
 		TinyCalamity_ShrinkActor(giant, tiny, damage_result);
 

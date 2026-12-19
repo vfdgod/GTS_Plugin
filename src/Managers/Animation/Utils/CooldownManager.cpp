@@ -172,8 +172,17 @@ namespace GTS {
         return it->second[idx];
     }
 
+    namespace {
+        bool IsCooldownDisabledByCheat(CooldownSource source) {
+            return Enum_Contains<CooldownSource>(source, "Action") ||
+                Enum_Contains<CooldownSource>(source, "TinyCalamity") ||
+                source == CooldownSource::Misc_ShrinkOutburst ||
+                source == CooldownSource::Misc_ShrinkOutburst_Forced;
+        }
+    }
+
     void ApplyActionCooldown(Actor* giant, CooldownSource source) {
-        if (!giant) {
+        if (!giant || (!Config::Advanced.bCooldowns && IsCooldownDisabledByCheat(source))) {
             return;
         }
         CooldownManager::GetSingleton().GetLastTime(giant, source) = Time::WorldTimeElapsed();
@@ -181,8 +190,8 @@ namespace GTS {
 
     float GetRemainingCooldown(Actor* giant, CooldownSource source) {
         GTS_PROFILE_ENTRYPOINT("CooldownManager::GetRamainingCooldown");
-        if (!giant) {
-            return 0.0;
+        if (!giant || (!Config::Advanced.bCooldowns && IsCooldownDisabledByCheat(source))) {
+            return 0.0f;
         }
         double last = CooldownManager::GetSingleton().GetLastTime(giant, source);
         double duration = GetCooldownConfig(source).Get(giant);
@@ -192,8 +201,7 @@ namespace GTS {
 
     bool IsActionOnCooldown(Actor* giant, CooldownSource source) {
         GTS_PROFILE_ENTRYPOINT("CooldownManager::IsActionOnCooldown");
-        // Keep the global cooldowns-disabled toggle for Action_*/*_TinyCalamity_* sources.
-        if (!Config::Advanced.bCooldowns && (Enum_Contains<CooldownSource>(source, "Action") || Enum_Contains<CooldownSource>(source, "TinyCalamity"))) {
+        if (!Config::Advanced.bCooldowns && IsCooldownDisabledByCheat(source)) {
             return false;
         }
         return GetRemainingCooldown(giant, source) >= 0.0f;

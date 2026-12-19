@@ -10,6 +10,7 @@
 #include "Config/Settings/SettingsGameplay.hpp"
 #include "Config/Settings/SettingsGeneral.hpp"
 #include "Config/Settings/SettingsUI.hpp"
+#include "Config/Settings/SettingsExtensions.hpp"
 
 #include "Config/Util/WindowSettingsRegistry.hpp"
 
@@ -37,6 +38,7 @@ namespace GTS {
                 updateRes &= a_conf.UpdateTOMLFromStruct(a_toml, a_conf.Camera,    std::string(toml::refl::GetFriendlyName(a_conf.Camera)));
                 updateRes &= a_conf.UpdateTOMLFromStruct(a_toml, a_conf.UI,        std::string(toml::refl::GetFriendlyName(a_conf.UI)));
                 updateRes &= a_conf.UpdateTOMLFromStruct(a_toml, a_conf.Collision, std::string(toml::refl::GetFriendlyName(a_conf.Collision)));
+                updateRes &= a_conf.UpdateTOMLFromStruct(a_toml, a_conf.Extensions, std::string(toml::refl::GetFriendlyName(a_conf.Extensions)));
 
                 // Serialize window settings
                 if (WindowSettingsRegistry::GetSingleton().HasWindowSettings()) {
@@ -83,6 +85,7 @@ namespace GTS {
                 loadRes &= a_conf.LoadStructFromTOML(a_toml, a_conf.Camera,     std::string(toml::refl::GetFriendlyName(a_conf.Camera)));
                 loadRes &= a_conf.LoadStructFromTOML(a_toml, a_conf.UI,         std::string(toml::refl::GetFriendlyName(a_conf.UI)));
                 loadRes &= a_conf.LoadStructFromTOML(a_toml, a_conf.Collision,  std::string(toml::refl::GetFriendlyName(a_conf.Collision)));
+                loadRes &= a_conf.LoadStructFromTOML(a_toml, a_conf.Extensions, std::string(toml::refl::GetFriendlyName(a_conf.Extensions)));
 
                 // Deserialize window settings
                 if (WindowSettingsRegistry::GetSingleton().HasWindowSettings()) {
@@ -125,6 +128,7 @@ namespace GTS {
             a_conf.Gameplay  = SettingsGameplay_t{};
             a_conf.UI        = SettingsUI_t{};
             a_conf.Collision = SettingsCollision_t{};
+            a_conf.Extensions = SettingsExtensions_t{};
 
             // Reset window settings
             WindowSettingsRegistry::GetSingleton().ResetAllWindowSettings();

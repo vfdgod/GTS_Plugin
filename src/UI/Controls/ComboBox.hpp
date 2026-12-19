@@ -1,6 +1,7 @@
 #pragma once
 
 #include "UI/Controls/ToolTip.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace ImGuiEx {
 
@@ -14,7 +15,7 @@ namespace ImGuiEx {
 		std::ostringstream itemsStream;
 		const int offset = a_hasTotal ? 2 : 1;
 		for (size_t i = 0; i <= enumNames.size() - offset; i++) {
-			itemsStream << GTS::HumanizeString(enumNames[i]) << '\0';
+			itemsStream << GTS::L10n::TextStr(GTS::HumanizeString(enumNames[i])) << '\0';
 		}
 		std::string items = itemsStream.str();
 
@@ -58,7 +59,7 @@ namespace ImGuiEx {
 		if (!currentEnum.has_value())
 			a_currentValue = std::string(enumNames[0]);
 
-		std::string previewLabel = GTS::HumanizeString(a_currentValue);
+		std::string previewLabel = GTS::L10n::TextStr(GTS::HumanizeString(a_currentValue));
 
 		ImGui::BeginDisabled(a_disabled);
 		bool changed = false;
@@ -82,7 +83,7 @@ namespace ImGuiEx {
 
 				const bool disabled = a_isDisabled && a_isDisabled(val);
 				const bool selected = currentEnum.has_value() && currentEnum.value() == val;
-				std::string label = GTS::HumanizeString(enumNames[i]);
+				std::string label = GTS::L10n::TextStr(GTS::HumanizeString(enumNames[i])) + "###" + std::string(enumNames[i]);
 
 				ImGui::BeginDisabled(disabled);
 				if (ImGui::Selectable(label.c_str(), selected)) {
@@ -113,7 +114,7 @@ namespace ImGuiEx {
 		std::ostringstream itemsStream;
 		const int offset = a_hasTotal ? 2 : 1;
 		for (size_t i = 0; i <= enumNames.size() - offset; i++) {
-			itemsStream << GTS::HumanizeString(enumNames[i]) << '\0';
+			itemsStream << GTS::L10n::TextStr(GTS::HumanizeString(enumNames[i])) << '\0';
 		}
 		std::string items = itemsStream.str();
 

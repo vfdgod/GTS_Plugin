@@ -43,6 +43,7 @@ Index of this file:
 #include "imgui.h"
 #ifndef IMGUI_DISABLE
 #include "imgui_internal.h"
+#include "Extensions/Localization.hpp"
 
 // System includes
 #include <stdint.h>     // intptr_t
@@ -266,6 +267,11 @@ void ImGui::TextEx(const char* text, const char* text_end, ImGuiTextFlags flags)
 
 void ImGui::TextUnformatted(const char* text, const char* text_end)
 {
+    if (const std::string* translated = GTS::L10n::FindExact(text, text_end))
+    {
+        text = translated->data();
+        text_end = text + translated->size();
+    }
     TextEx(text, text_end, ImGuiTextFlags_NoWidthForLargeClippedText);
 }
 
@@ -283,8 +289,17 @@ void ImGui::TextV(const char* fmt, va_list args)
     if (window->SkipItems)
         return;
 
+    const char* lfmt = GTS::L10n::Format(fmt);
     const char* text, *text_end;
-    ImFormatStringToTempBufferV(&text, &text_end, fmt, args);
+    ImFormatStringToTempBufferV(&text, &text_end, lfmt, args);
+    if (lfmt == fmt)
+    {
+        if (const std::string* translated = GTS::L10n::FindExact(text, text_end))
+        {
+            text = translated->data();
+            text_end = text + translated->size();
+        }
+    }
     TextEx(text, text_end, ImGuiTextFlags_NoWidthForLargeClippedText);
 }
 
@@ -776,6 +791,8 @@ bool ImGui::ButtonEx(const char* label, const ImVec2& size_arg, ImGuiButtonFlags
     if (window->SkipItems)
         return false;
 
+    label = GTS::L10n::Label(label);
+
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;
     const ImGuiID id = window->GetID(label);
@@ -1220,6 +1237,8 @@ bool ImGui::Checkbox(const char* label, bool* v)
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+
+    label = GTS::L10n::Label(label);
 
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;
@@ -1758,6 +1777,8 @@ void ImGui::SeparatorText(const char* label)
     if (window->SkipItems)
         return;
 
+    label = GTS::L10n::Text(label);
+
     // The SeparatorText() vs SeparatorTextEx() distinction is designed to be considerate that we may want:
     // - allow separator-text to be draggable items (would require a stable ID + a noticeable highlight)
     // - this high-level entry point to allow formatting? (which in turns may require ID separate from formatted string)
@@ -1911,6 +1932,10 @@ bool ImGui::BeginCombo(const char* label, const char* preview_value, ImGuiComboF
     g.NextWindowData.ClearFlags(); // We behave like Begin() and need to consume those values
     if (window->SkipItems)
         return false;
+
+    label = GTS::L10n::Label(label);
+    if (preview_value != NULL && !(flags & ImGuiComboFlags_CustomPreview))
+        preview_value = GTS::L10n::Text(preview_value);
 
     const ImGuiStyle& style = g.Style;
     const ImGuiID id = window->GetID(label);
@@ -2760,7 +2785,8 @@ bool ImGui::DragScalar(const char* label, ImGuiDataType data_type, void* p_data,
 
     // Display value using user-provided display format so user can add prefix/suffix/decorations to the value.
     char value_buf[64];
-    const char* value_buf_end = value_buf + DataTypeFormatString(value_buf, IM_ARRAYSIZE(value_buf), data_type, p_data, format);
+    const char* display_format = GTS::L10n::Format(format);
+    const char* value_buf_end = value_buf + DataTypeFormatString(value_buf, IM_ARRAYSIZE(value_buf), data_type, p_data, display_format);
     if (g.LogEnabled)
         LogSetNextTextDecoration("{", "}");
     RenderTextClipped(frame_bb.Min, frame_bb.Max, value_buf, value_buf_end, NULL, ImVec2(0.5f, 0.5f));
@@ -3283,6 +3309,8 @@ bool ImGui::SliderScalar(const char* label, ImGuiDataType data_type, void* p_dat
     if (window->SkipItems)
         return false;
 
+    label = GTS::L10n::Label(label);
+
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;
     const ImGuiID id = window->GetID(label);
@@ -3351,7 +3379,8 @@ bool ImGui::SliderScalar(const char* label, ImGuiDataType data_type, void* p_dat
 
     // Display value using user-provided display format so user can add prefix/suffix/decorations to the value.
     char value_buf[64];
-    const char* value_buf_end = value_buf + DataTypeFormatString(value_buf, IM_ARRAYSIZE(value_buf), data_type, p_data, format);
+    const char* display_format = GTS::L10n::Format(format);
+    const char* value_buf_end = value_buf + DataTypeFormatString(value_buf, IM_ARRAYSIZE(value_buf), data_type, p_data, display_format);
     if (g.LogEnabled)
         LogSetNextTextDecoration("{", "}");
     RenderTextClipped(frame_bb.Min, frame_bb.Max, value_buf, value_buf_end, NULL, ImVec2(0.5f, 0.5f));
@@ -3369,6 +3398,8 @@ bool ImGui::SliderScalarN(const char* label, ImGuiDataType data_type, void* v, i
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+
+    label = GTS::L10n::Label(label);
 
     ImGuiContext& g = *GImGui;
     bool value_changed = false;
@@ -3751,6 +3782,8 @@ bool ImGui::InputScalar(const char* label, ImGuiDataType data_type, void* p_data
     if (window->SkipItems)
         return false;
 
+    label = GTS::L10n::Label(label);
+
     ImGuiContext& g = *GImGui;
     ImGuiStyle& style = g.Style;
     IM_ASSERT((flags & ImGuiInputTextFlags_EnterReturnsTrue) == 0); // Not supported by InputScalar(). Please open an issue if you this would be useful to you. Otherwise use IsItemDeactivatedAfterEdit()!
@@ -3834,6 +3867,8 @@ bool ImGui::InputScalarN(const char* label, ImGuiDataType data_type, void* p_dat
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+
+    label = GTS::L10n::Label(label);
 
     ImGuiContext& g = *GImGui;
     bool value_changed = false;
@@ -4634,6 +4669,10 @@ bool ImGui::InputTextEx(const char* label, const char* hint, char* buf, int buf_
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+
+    label = GTS::L10n::Label(label);
+    if (hint != NULL)
+        hint = GTS::L10n::Text(hint);
 
     IM_ASSERT(buf != NULL && buf_size >= 0);
     IM_ASSERT(!((flags & ImGuiInputTextFlags_CallbackHistory) && (flags & ImGuiInputTextFlags_Multiline)));        // Can't use both together (they both use up/down keys)
@@ -5714,6 +5753,8 @@ bool ImGui::ColorEdit4(const char* label, float col[4], ImGuiColorEditFlags flag
     if (window->SkipItems)
         return false;
 
+    label = GTS::L10n::Label(label);
+
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;
     const float square_sz = GetFrameHeight();
@@ -6644,6 +6685,7 @@ bool ImGui::TreeNodeEx(const char* label, ImGuiTreeNodeFlags flags)
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+    label = GTS::L10n::Label(label);
     ImGuiID id = window->GetID(label);
     return TreeNodeBehavior(id, flags, label, NULL);
 }
@@ -7206,6 +7248,7 @@ bool ImGui::CollapsingHeader(const char* label, ImGuiTreeNodeFlags flags)
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+    label = GTS::L10n::Label(label);
     ImGuiID id = window->GetID(label);
     return TreeNodeBehavior(id, flags | ImGuiTreeNodeFlags_CollapsingHeader, label);
 }
@@ -7223,6 +7266,7 @@ bool ImGui::CollapsingHeader(const char* label, bool* p_visible, ImGuiTreeNodeFl
     if (p_visible && !*p_visible)
         return false;
 
+    label = GTS::L10n::Label(label);
     ImGuiID id = window->GetID(label);
     flags |= ImGuiTreeNodeFlags_CollapsingHeader;
     if (p_visible)
@@ -7262,6 +7306,8 @@ bool ImGui::Selectable(const char* label, bool selected, ImGuiSelectableFlags fl
     ImGuiWindow* window = GetCurrentWindow();
     if (window->SkipItems)
         return false;
+
+    label = GTS::L10n::Label(label);
 
     ImGuiContext& g = *GImGui;
     const ImGuiStyle& style = g.Style;

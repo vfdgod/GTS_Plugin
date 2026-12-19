@@ -16,6 +16,7 @@
 
 #include "UI/GTSMenu.hpp"
 #include "UI/Controls/Text.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace {
 
@@ -160,7 +161,8 @@ namespace GTS {
             // Check if search matches any category name
             absl::flat_hash_set<size_t> matchedCategories;
             for (size_t i = 0; i < std::size(Strings::Keybinds::CategoryNames); ++i) {
-                if (ContainsString(Strings::Keybinds::CategoryNames[i], SearchRes)) {
+                const std::string localizedCat = L10n::TextStr(Strings::Keybinds::CategoryNames[i]);
+                if (ContainsString(Strings::Keybinds::CategoryNames[i], SearchRes) || ContainsString(localizedCat, SearchRes)) {
                     matchedCategories.insert(i);
                 }
             }
@@ -169,6 +171,9 @@ namespace GTS {
             groups.reserve(128);
 
             for (auto& ev : Keybinds::InputEvents) {
+                if (IsExtensionInputEvent(ev.Event)) {
+                    continue;
+                }
 
                 // Check if hidden (skip if not in advanced mode)
                 if (!Config::Hidden.IKnowWhatImDoing) {
@@ -192,7 +197,8 @@ namespace GTS {
                 size_t catIndex = (it != categoryMap.end()) ? it->second : 0;
 
                 // filter by search - check if search matches the event name OR its category
-                bool matchesEvent = ContainsString(uiName, SearchRes);
+                const std::string localizedName = L10n::TextStr(uiName);
+                bool matchesEvent = ContainsString(uiName, SearchRes) || ContainsString(localizedName, SearchRes);
                 bool matchesCategory = matchedCategories.contains(catIndex);
 
                 if (!matchesEvent && !matchesCategory) {
@@ -205,6 +211,9 @@ namespace GTS {
             // Measure widest name across ALL events globally (do this once before any category loop)
             std::vector GlobalColumnNameWidths(Div, 0.0f);
             for (auto& evt : Keybinds::InputEvents) {
+                if (IsExtensionInputEvent(evt.Event)) {
+                    continue;
+                }
                 // Get UI name for width calculation
                 std::string displayName;
                 auto nameIt = uiNameMap.find(evt.Event);
@@ -213,6 +222,7 @@ namespace GTS {
                 } else {
                     displayName = HumanizeString(evt.Event);
                 }
+                displayName = L10n::TextStr(displayName);
 
                 ImGui::PushFont(nullptr, 21.0f);
                 {
@@ -267,6 +277,8 @@ namespace GTS {
                             } else {
                                 displayName = HumanizeString(ptr->Event);
                             }
+
+                            displayName = L10n::TextStr(displayName);
 
                             std::string description;
                             auto descIt = uiDescriptionMap.find(ptr->Event);

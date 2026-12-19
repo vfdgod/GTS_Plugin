@@ -1,0 +1,146 @@
+#pragma once
+#include "Config/Util/TomlRefl.hpp"
+
+/*
+ * Isolated extension settings for cn-build-v2.
+ * Kept in small nested structs (<= 12 fields each) to stay well within
+ * boost_ext_reflect's 64-field per-struct limit and avoid touching upstream settings structs.
+ */
+
+enum class LShrinkApplicationMode_t : uint8_t {
+    kGradual = 0,
+    kInstant,
+    kTotal
+};
+
+enum class LSizeLimitRuleTarget_t : uint8_t {
+    kPlayer,
+    kFollower,
+    kHostile,
+    kImportant,
+    kHumanoidNPC,
+    kAnimal,
+    kCreature,
+    kDragon,
+    kGiantMammoth,
+    kMechanical,
+    kTotal
+};
+
+enum class LSizeLimitRuleMode_t : uint8_t {
+    kNaturalCeiling,
+    kNaturalLock,
+    kFixedLimit,
+    kActionFit,
+    kSystemAuto,
+    kUnlimited,
+    kTotal
+};
+
+enum class LShrinkRecallFilterMode_t : uint8_t {
+    kAllShrunken,
+    kCustomTargets,
+    kTotal
+};
+
+enum class LShrinkRecallPlacement_t : uint8_t {
+    kRing,
+    kFront,
+    kTotal
+};
+
+struct SizeLimitRule_t {
+    bool bEnabled = true;
+    std::string sTarget = "kHumanoidNPC";
+    std::string sMode = "kFixedLimit";
+    float fValue = 1.0f;
+    bool bCombatOnly = false;
+};
+TOML_SERIALIZABLE(SizeLimitRule_t);
+
+struct SettingsLocalization_t {
+    bool bEnable = true;
+    std::string sLanguage = "zh_CN";
+};
+TOML_SERIALIZABLE(SettingsLocalization_t);
+
+struct SettingsPlayerTinyCalamitySim_t {
+    bool bActive = false;
+    bool bSprintBoost = false;
+    bool bActionBoost = false;
+    bool bShrinkBoost = false;
+    bool bAttributeBoost = false;
+    bool bRefresh = false;
+    bool bAug = false;
+    bool bSizeSteal = false;
+    bool bRage = false;
+    bool bShrinkingGaze = false;
+};
+TOML_SERIALIZABLE(SettingsPlayerTinyCalamitySim_t);
+
+struct SettingsShrinkBehavior_t {
+    std::string sShrinkMode = "kGradual";
+    bool bStealResources = false;
+    bool bDisableAttacks = false;
+};
+TOML_SERIALIZABLE(SettingsShrinkBehavior_t);
+
+struct SettingsStompAssist_t {
+    bool bEnable = false;
+    bool bNormal = true;
+    bool bStrong = true;
+    bool bTrample = true;
+    bool bMultiTarget = false;
+    uint8_t iMaxTargets = 3;
+    float fDuration = 1.0f;
+    float fSearchRadius = 36.0f;
+    float fSizeThreshold = 3.5f;
+    bool bAIStompKickFix = false;
+};
+TOML_SERIALIZABLE(SettingsStompAssist_t);
+
+struct SettingsFootActionDamageLimit_t {
+    bool bEnable = false;
+    bool bNormal = true;
+    bool bStrong = true;
+    bool bTrample = true;
+    float fMaxHealthPercent = 45.0f;
+};
+TOML_SERIALIZABLE(SettingsFootActionDamageLimit_t);
+
+struct SettingsShrinkRecall_t {
+    std::string sFilterMode = "kAllShrunken";
+    std::vector<std::string> Targets = {};
+    std::string sPlacement = "kRing";
+    float fSearchRadius = 3000.0f;
+    float fPlayerDistance = 170.0f;
+    float fActorSpacing = 110.0f;
+    float fPauseDuration = 1.5f;
+    bool bAuto = false;
+    float fAutoInterval = 30.0f;
+    bool bNotifyNearby = false;
+    float fNotifyInterval = 30.0f;
+};
+TOML_SERIALIZABLE(SettingsShrinkRecall_t);
+
+struct SettingsSizeLimitRules_t {
+    bool bEnabled = true;
+    bool bInitialized = false;
+    float fActionFitExtraShrink = 0.0f;
+    bool bFollowersGTOnly = false;
+    std::vector<SizeLimitRule_t> Rules = {};
+};
+TOML_SERIALIZABLE(SettingsSizeLimitRules_t);
+
+struct SettingsExtensions_t {
+    bool bShareSettingsGlobally = true;
+    SettingsLocalization_t Localization = {};
+    SettingsPlayerTinyCalamitySim_t PlayerTinyCalamity = {};
+    SettingsShrinkBehavior_t ShrinkBehavior = {};
+    SettingsStompAssist_t StompAssist = {};
+    SettingsFootActionDamageLimit_t FootActionDamageLimit = {};
+    SettingsShrinkRecall_t ShrinkRecall = {};
+    SettingsSizeLimitRules_t SizeLimit = {};
+};
+TOML_SERIALIZABLE(SettingsExtensions_t);
+TOML_REGISTER_NAME(SettingsExtensions_t, "Extensions");

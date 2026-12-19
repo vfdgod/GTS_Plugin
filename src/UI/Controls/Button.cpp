@@ -1,5 +1,6 @@
 #include "UI/Controls/ToolTip.hpp"
 #include "UI/Core/ImGraphics.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace ImGuiEx {
 
@@ -7,7 +8,7 @@ namespace ImGuiEx {
 
         const float paddingX = ImGui::GetStyle().FramePadding.x;
         const float paddingY = ImGui::GetStyle().FramePadding.y;
-        const ImVec2 textSize = ImGui::CalcTextSize(a_label);
+        const ImVec2 textSize = ImGui::CalcTextSize(GTS::L10n::Label(a_label), nullptr, true);
         const ImVec2 buttonSize = ImVec2(textSize.x + a_padding * (paddingX * 2), textSize.y + a_padding * (paddingY * 2));
 
         bool res;

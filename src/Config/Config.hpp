@@ -15,6 +15,7 @@
 #include "Config/Settings/SettingsHidden.hpp"
 #include "Config/Settings/SettingsPersistent.hpp"
 #include "Config/Settings/SettingsUI.hpp"
+#include "Config/Settings/SettingsExtensions.hpp"
 #include "Config/Settings/SettingsExperimental.hpp"
 
 namespace GTS {
@@ -24,8 +25,10 @@ namespace GTS {
         private:
         static constexpr const char* _LegacyConfigFile = "Settings.toml";
         static constexpr const char* _PersistentConfigFile = "Persistent.toml";
+        static constexpr const char* _SharedConfigFile = "SharedSettings.toml";
         static inline std::filesystem::path LegacyConfigFilePath = FileUtils::_basePath / _LegacyConfigFile;
         static inline std::filesystem::path PersistentFilePath = FileUtils::_basePath / _PersistentConfigFile;
+        static inline std::filesystem::path SharedConfigFilePath = FileUtils::_basePath / _SharedConfigFile;
         static inline FileUtils _fileManager = {};
         static inline toml::ordered_value TomlData = {};
 		static inline toml::ordered_value PersistentTomlData = {};
@@ -44,6 +47,7 @@ namespace GTS {
         static inline SettingsUI_t UI                 = {};
         static inline SettingsPersistent_t Persistent = {};
 		static inline SettingsCollision_t Collision   = {};
+        static inline SettingsExtensions_t Extensions = {};
         
 
         //Not Serialized
@@ -55,6 +59,9 @@ namespace GTS {
 
         static bool LoadPersistentToml();
         static bool SavePersistentToml();
+        static bool LoadSharedToml();
+        static bool SaveSharedToml();
+        static bool IsSharedSettingsEnabled(const toml::ordered_value& a_toml);
 
         static bool SerializeStructsToTOML();
         static bool DeserializeStructsFromTOML();

@@ -32,6 +32,18 @@ namespace GTS {
 		float fHalfLife = 1.0f;
 		float fAnimSpeed = 1.0f;
 
+		// Per-follower Tiny Calamity simulation toggles (TLV backwards-compatible with old co-saves)
+		bool bTinyCalamitySimulationActive = false;
+		bool bTinyCalamitySimulationSprintBoost = false;
+		bool bTinyCalamitySimulationActionBoost = false;
+		bool bTinyCalamitySimulationShrinkBoost = false;
+		bool bTinyCalamitySimulationAttributeBoost = false;
+		bool bTinyCalamitySimulationRefresh = false;
+		bool bTinyCalamitySimulationAug = false;
+		bool bTinyCalamitySimulationSizeSteal = false;
+		bool bTinyCalamitySimulationRage = false;
+		bool bTinyCalamitySimulationShrinkingGaze = false;
+
 		//Voice
 		bool bUseSLVoice = false;
 

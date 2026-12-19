@@ -14,6 +14,8 @@
 #include "AI/AIFunctions.hpp"
 #include "Utils/MovementForce.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/ShrinkPostProcess.hpp"
+#include "Extensions/ShrinkRecall.hpp"
 
 #include "Hooks/Other/Values.hpp"
 
@@ -202,7 +204,7 @@ namespace {
 		const float currentOtherScale = Get_Other_Scale(actor);
 		trans_actor_data->OtherScales = currentOtherScale;
 
-		const float natural_scale = get_natural_scale(actor, false);
+		const float natural_scale = std::max(get_natural_scale(actor, true), 0.001f);
 		float target_scale = persi_actor_data->fTargetScale;
 		const float max_scale = persi_actor_data->fMaxScale / natural_scale;
 
@@ -212,10 +214,18 @@ namespace {
 		VisualScale_CheckForSizeAdjustment(actor, ScaleMult); // Updates ScaleMult value based on Actor Type (Player/Follower/Others)
 	
 		// Smooth target_scale towards max_scale if target_scale > max_scale
-		if (target_scale > max_scale && get_target_scale(actor) > get_natural_scale(actor, true) * ScaleMult) {
+		if (target_scale > max_scale && target_scale > ScaleMult) {
 			constexpr float minimum_scale_delta = 0.000005f;
 
-			if (fabs(target_scale - max_scale) < minimum_scale_delta) {
+			if (Ext::IsInstantShrinkMode()) {
+				persi_actor_data->fTargetScale = max_scale;
+				persi_actor_data->fTargetScaleV = 0.0f;
+				if (persi_actor_data->fVisualScale > max_scale + minimum_scale_delta) {
+					persi_actor_data->fVisualScale = max_scale;
+					persi_actor_data->fVisualScaleV = 0.0f;
+				}
+			}
+			else if (fabs(target_scale - max_scale) < minimum_scale_delta) {
 				float target = max_scale;
 				persi_actor_data->fTargetScale = target;
 				persi_actor_data->fTargetScaleV = 0.0f;
@@ -232,6 +242,8 @@ namespace {
 		else {
 			persi_actor_data->fTargetScaleV = 0.0f;
 		}
+
+		target_scale = persi_actor_data->fTargetScale;
 
 		// Room Size adjustments
 		// We only do this if they are bigger than 1.05x their natural scale (currentOtherScale)
@@ -384,6 +396,7 @@ void GTSManager::Update() {
 	UpdateFalling();              // Update player size damage when falling down
 	CheckTalkPerk();
 	FixActorFade();               // Self explanatory
+	Ext::ShrinkRecall::Update();
 
 	const auto& ActorList = find_actors();
 

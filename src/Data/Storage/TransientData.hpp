@@ -156,6 +156,14 @@ namespace GTS {
 		Timer ActionTimer = Timer(0);
 		Timer BlockMovementTimer = Timer(0);
 		Timer DelayedShrinkTimer = Timer(10);
+		Timer RecallPauseTimer = Timer(0);
+
+		float SizeOverrideLastRawLimit = 0.0f;
+		float SizeOverrideRestoreTargetScale = 0.0f;
+		bool SizeOverrideRestoreActive = false;
+		bool ShrinkAttackBlockActive = false;
+		bool FollowerNoAIAcquireAdded = false;
+		bool FollowerGTOnlyActive = false;
 
 		std::vector<Actor*> shrinkies;
 		std::vector<Actor*> toSandwich;

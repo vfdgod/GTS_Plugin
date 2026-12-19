@@ -1,0 +1,25 @@
+#pragma once
+
+#include "Config/Settings/SettingsExtensions.hpp"
+
+namespace GTS::Ext {
+
+    struct ResolvedSizeLimitRule {
+        bool HasOverrideLimit = false;
+        bool LockToNatural = false;
+        float OverrideLimit = 0.0f;
+    };
+
+    inline constexpr float kSizeOverrideMin = 0.05f;
+    inline constexpr float kSizeOverrideMax = 1'000'000.0f;
+    inline constexpr float kSizeOverrideRestoreEps = 0.0001f;
+
+    bool ActorMatchesSizeLimitRuleTarget(Actor* a_actor, LSizeLimitRuleTarget_t a_target);
+    void EnsureSizeLimitRulesInitialized();
+    bool SizeLimitRulesActive();
+    float GetActionCompatibleSizeLimit();
+    ResolvedSizeLimitRule ResolveSizeLimitRuleForActor(Actor* a_actor);
+    float GetConfiguredSizeLimitForActor(Actor* a_actor);
+    void UpdateSizeOverrideRestore(Actor* a_actor, TransientActorData* a_transient, float a_overrideLimit, bool a_overrideActive);
+
+}

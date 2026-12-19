@@ -1,5 +1,6 @@
 #include "Managers/Animation/FootTrample.hpp"
 #include "Managers/Audio/Stomps.hpp"
+#include "Extensions/StompAssist.hpp"
 
 #include "Stomp_Under.hpp"
 #include "Utils/Actions/AutoAim/AimAssist.hpp"
@@ -72,7 +73,7 @@ namespace {
 			auto GiantRef = giantHandle.get().get();
 
 			if (Finish - Start > 0.06) { 
-				DoDamageEffect(GiantRef, Damage_Trample * perk, Radius_Trample, 100, 0.10f, Event, 1.10f, Source);
+				DoDamageEffect(GiantRef, Damage_Trample * perk, Radius_Trample, 100, 0.10f, Event, 1.10f, Source, false, FootActionDamageLimitKind::Trample);
 				DrainStamina(GiantRef, "StaminaDrain_Trample", Runtime::PERK.GTSPerkDestructionBasics, true, 0.6f); // start stamina drain
 
 				float shake_power = Rumble_Trample_Stage1 * smt * GetHighHeelsBonusDamage(GiantRef, true);
@@ -106,7 +107,7 @@ namespace {
 		float shake_power = Rumble_Trample_Stage2 * smt * GetHighHeelsBonusDamage(giant, true);
 
 		Rumbling::Once(rumble, giant, shake_power, 0.0f, Node, 1.1f);
-		DoDamageEffect(giant, Damage_Trample_Repeat * perk, Radius_Trample_Repeat, 1, 0.12f, Event, 1.10f, Source);
+		DoDamageEffect(giant, Damage_Trample_Repeat * perk, Radius_Trample_Repeat, 1, 0.12f, Event, 1.10f, Source, false, FootActionDamageLimitKind::Trample);
 		StompManager::PlayNewOrOldStomps(giant, 1.0f, Event, Node, false);
 		DoDustExplosion(giant, dust * smt, Event, Node);
 		DoLaunch(giant, 0.85f * perk, 3.8f * perk, Event);
@@ -129,7 +130,7 @@ namespace {
 		float Augment = PerkHandler::Perks_Cataclysmic_EmpowerStomp(giant);
 		bool GotStacks = PerkHandler::Perks_Cataclysmic_HasStacks(giant);
 
-		DoDamageEffect(giant, Damage_Trample_Finisher * perk * Augment, Radius_Trample_Finisher, 1, 0.25f, Event, 0.85f, Source);
+		DoDamageEffect(giant, Damage_Trample_Finisher * perk * Augment, Radius_Trample_Finisher, 1, 0.25f, Event, 0.85f, Source, false, FootActionDamageLimitKind::Trample);
 		DoLaunch(giant, 1.25f * perk * Augment, 5.0f * perk * Augment, Event);
 		StompManager::PlayNewOrOldStomps(giant, 1.15f, Event, Node, true);
 		Rumbling::Once(rumble, giant, shake_power, 0.0f, Node, 1.2f);
@@ -253,6 +254,9 @@ namespace {
 
 		float WasteStamina = 35.0f * GetWasteMult(player);
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
+			if (!UnderTrample) {
+				Ext::TryStompAssist(player, !Left, Ext::StompAssistAction::Trample);
+			}
 			AnimationManager::StartAnim(Left ? TrampleType_L : TrampleType_R, player);
 		} else {
 			NotifyWithSound(player, "You're too tired to perform trample");

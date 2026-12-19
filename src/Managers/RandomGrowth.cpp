@@ -61,7 +61,7 @@ namespace {
 			return false;
 		}
 
-		if (TinyCalamityActive(actor)) {
+		if (TinyCalamityCoreActive(actor)) {
 			return false; // Disallow random groth during Tiny Calamity
 		}
 

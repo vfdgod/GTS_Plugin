@@ -1,6 +1,7 @@
 #include "UI/Controls/Text.hpp"
 #include "UI/Controls/ToolTip.hpp"
 #include "UI/Core/ImUtil.hpp"
+#include "Extensions/Localization.hpp"
 
 namespace ImGuiEx {
 
@@ -13,16 +14,23 @@ namespace ImGuiEx {
 
     // Helper to display a little (?) mark which shows a tooltip when hovered.
     void HelpText(const char* a_title, const char* a_tooltip) {
-        ImGui::TextColored(ImUtil::Colors::Subscript,"%s (?)", a_title);
+        ImGui::TextColored(ImUtil::Colors::Subscript,"%s (?)", GTS::L10n::Text(a_title));
         Tooltip(a_tooltip, true);
     }
 
     void TextShadow(const char* a_cfmt, ...) {
         va_list args;
         va_start(args, a_cfmt);
+        const char* lfmt = GTS::L10n::Format(a_cfmt);
         const char* text, * text_end;
-        ImFormatStringToTempBufferV(&text, &text_end, a_cfmt, args);
+        ImFormatStringToTempBufferV(&text, &text_end, lfmt, args);
         va_end(args);
+        if (lfmt == a_cfmt) {
+            if (const std::string* translated = GTS::L10n::FindExact(text, text_end)) {
+                text = translated->data();
+                text_end = text + translated->size();
+            }
+        }
         TextShadowImpl(text, text_end);
 
     }
@@ -30,27 +38,48 @@ namespace ImGuiEx {
     void TextShadowEx(ImVec2 a_pos, const char* a_cfmt, ...) {
         va_list args;
         va_start(args, a_cfmt);
+        const char* lfmt = GTS::L10n::Format(a_cfmt);
         const char* text, * text_end;
-        ImFormatStringToTempBufferV(&text, &text_end, a_cfmt, args);
+        ImFormatStringToTempBufferV(&text, &text_end, lfmt, args);
         va_end(args);
+        if (lfmt == a_cfmt) {
+            if (const std::string* translated = GTS::L10n::FindExact(text, text_end)) {
+                text = translated->data();
+                text_end = text + translated->size();
+            }
+        }
         TextShadowImplEx(a_pos, text, text_end);
     }
 
     void TextShadowExNoDummy(ImVec2 a_pos, const char* a_cfmt, ...) {
         va_list args;
         va_start(args, a_cfmt);
+        const char* lfmt = GTS::L10n::Format(a_cfmt);
         const char* text, * text_end;
-        ImFormatStringToTempBufferV(&text, &text_end, a_cfmt, args);
+        ImFormatStringToTempBufferV(&text, &text_end, lfmt, args);
         va_end(args);
+        if (lfmt == a_cfmt) {
+            if (const std::string* translated = GTS::L10n::FindExact(text, text_end)) {
+                text = translated->data();
+                text_end = text + translated->size();
+            }
+        }
         TextShadowImplExDummy(a_pos, text, text_end);
     }
 
     void TextColorShadow(ImVec4 a_col, const char* a_cfmt, ...) {
         va_list args;
         va_start(args, a_cfmt);
+        const char* lfmt = GTS::L10n::Format(a_cfmt);
         const char* text, * text_end;
-        ImFormatStringToTempBufferV(&text, &text_end, a_cfmt, args);
+        ImFormatStringToTempBufferV(&text, &text_end, lfmt, args);
         va_end(args);
+        if (lfmt == a_cfmt) {
+            if (const std::string* translated = GTS::L10n::FindExact(text, text_end)) {
+                text = translated->data();
+                text_end = text + translated->size();
+            }
+        }
         TextShadowImpl(text, text_end, ImGui::ColorConvertFloat4ToU32(a_col));
     }
 

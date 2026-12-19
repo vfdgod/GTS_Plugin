@@ -1,6 +1,7 @@
 #include "Managers/AttackManager.hpp"
 
 #include "Config/Config.hpp"
+#include "Extensions/ShrinkPostProcess.hpp"
 
 using namespace GTS;
 
@@ -42,7 +43,17 @@ namespace GTS {
 
 	void AttackManager::PreventAttacks(Actor* a_Giant, Actor* a_Tiny) {
 
+		if (Ext::ShouldBlockShrunkAttacks(a_Giant)) {
+			Ext::SetAttacksDisabled(a_Giant, true);
+			return;
+		}
+
 		if (a_Giant && !a_Giant->IsPlayerRef() && IsHumanoid(a_Giant)) {
+
+			if (Config::Extensions.SizeLimit.bFollowersGTOnly) {
+				Ext::SetAttacksDisabled(a_Giant, false);
+				return;
+			}
 
 			//If disabled in settings each call to this should always enable instead.
 			if (!Config::AI.bDisableAttacks) {

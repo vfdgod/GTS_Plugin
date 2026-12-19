@@ -1,5 +1,40 @@
 #include "Config/Config.hpp"
 #include "Config/Util/SettingsOperations.hpp"
+#include "Extensions/Localization.hpp"
+
+namespace {
+    std::string SanitizeFileNameComponent(std::string a_value) {
+        constexpr std::string_view invalidChars = "<>:\"/\\|?*";
+        for (char& ch : a_value) {
+            if (static_cast<unsigned char>(ch) < 32 || invalidChars.contains(ch)) {
+                ch = '_';
+            }
+        }
+
+        while (!a_value.empty() && (a_value.back() == '.' || a_value.back() == ' ')) {
+            a_value.pop_back();
+        }
+
+        if (a_value.empty()) {
+            return "Unknown";
+        }
+
+        std::string upper = a_value;
+        std::ranges::transform(upper, upper.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::toupper(ch));
+        });
+        static constexpr std::array reservedNames{
+            "CON"sv, "PRN"sv, "AUX"sv, "NUL"sv,
+            "COM1"sv, "COM2"sv, "COM3"sv, "COM4"sv, "COM5"sv, "COM6"sv, "COM7"sv, "COM8"sv, "COM9"sv,
+            "LPT1"sv, "LPT2"sv, "LPT3"sv, "LPT4"sv, "LPT5"sv, "LPT6"sv, "LPT7"sv, "LPT8"sv, "LPT9"sv,
+        };
+        if (std::ranges::find(reservedNames, upper) != reservedNames.end()) {
+            a_value.insert(a_value.begin(), '_');
+        }
+
+        return a_value;
+    }
+}
 
 namespace GTS {
 
@@ -10,6 +45,7 @@ namespace GTS {
     void Config::DataReady() {
         LoadPersistentToml();
         CopyLegacySettings();
+        L10n::Init();
     }
 
     // Serialization methods using helper class
@@ -18,18 +54,31 @@ namespace GTS {
     }
 
     bool Config::DeserializeStructsFromTOML() {
-        return SettingsOperations::DeserializeAllStructsFromTOML(GetSingleton(), TomlData);
+        const bool res = SettingsOperations::DeserializeAllStructsFromTOML(GetSingleton(), TomlData);
+        L10n::SyncWithConfig();
+        return res;
     }
 
     void Config::ResetToDefaults() {
         SettingsOperations::ResetAllStructsToDefaults(GetSingleton());
         TomlData = toml::ordered_table();
+        L10n::SyncWithConfig();
     }
 
     bool Config::LoadSettings() {
 
         const auto Sett = &Persistent::ModSettings.value;
         if (Sett->empty()) {
+            std::error_code ec;
+            if (std::filesystem::exists(SharedConfigFilePath, ec) && !ec && std::filesystem::file_size(SharedConfigFilePath, ec) > 0 && !ec) {
+                if (LoadSharedToml()) {
+                    if (Extensions.bShareSettingsGlobally) {
+                        logger::info("LoadSettings(): loaded shared settings for new/empty save.");
+                        return true;
+                    }
+                    ResetToDefaults();
+                }
+            }
             logger::info("LoadSettingsFromString(): no TOML payload, skipping load.");
             return false;
         }
@@ -44,6 +93,8 @@ namespace GTS {
             return false;
         }
         catch (...) {
+            TomlData = toml::ordered_table();
+            Sett->clear();
             logger::error("LoadSettingsFromString() -> TOML::Parse Exception Outside of TOML11's Scope");
             return false;
         }
@@ -51,6 +102,18 @@ namespace GTS {
         if (TomlData.is_empty()) {
             logger::warn("Parsed TOML is empty, skipping load.");
             return false;
+        }
+
+        if (IsSharedSettingsEnabled(TomlData)) {
+            const auto saveLocalToml = TomlData;
+            if (LoadSharedToml()) {
+                Extensions.bShareSettingsGlobally = true;
+                logger::info("Loaded shared settings instead of save-local settings");
+                return true;
+            }
+            logger::warn("Shared settings requested but unavailable, falling back to save-local settings");
+            ResetToDefaults();
+            TomlData = saveLocalToml;
         }
 
         return DeserializeStructsFromTOML();
@@ -67,7 +130,16 @@ namespace GTS {
 			logger::error("Failed to serialize settings for save");
             return false;
         }
-        return SaveTOMLToString(TomlData);
+        if (!SaveTOMLToString(TomlData)) {
+            logger::error("Failed to save settings into the current save");
+            return false;
+        }
+
+        if (Extensions.bShareSettingsGlobally && !SaveSharedToml()) {
+            logger::error("Failed to save shared settings TOML");
+            return false;
+        }
+        return true;
 
     }
 
@@ -83,7 +155,9 @@ namespace GTS {
             return false;
         }
 
-        const std::string FileName = "Export_" + std::string(PlayerCharacter::GetSingleton()->GetName()) +  "_" + FileUtils::GetTimestamp() + ".toml";
+        const auto player = PlayerCharacter::GetSingleton();
+        const std::string playerName = SanitizeFileNameComponent(player ? player->GetName() : "Unknown");
+        const std::string FileName = "Export_" + playerName +  "_" + FileUtils::GetTimestamp() + ".toml";
         auto exportPath = _fileManager.GetExportPath(FileName);
         bool result = SaveTOMLToFile(TomlData, exportPath);
 
@@ -140,6 +214,7 @@ namespace GTS {
 
     void Config::OnGameLoaded() {
         LoadSettings();
+        L10n::SyncWithConfig();
         spdlog::set_level(spdlog::level::from_str(Advanced.sLogLevel));
     }
 
@@ -212,6 +287,96 @@ namespace GTS {
         }
         catch (const std::exception& e) {
             logger::error("Exception saving persistent settings: {}", e.what());
+            return false;
+        }
+    }
+
+    bool Config::LoadSharedToml() {
+        try {
+            if (!_fileManager.CheckOrCreateFile(SharedConfigFilePath)) {
+                logger::error("Could not check or create shared settings file");
+                return false;
+            }
+
+            if (std::filesystem::file_size(SharedConfigFilePath) == 0) {
+                logger::warn("Shared settings file is empty");
+                return false;
+            }
+
+            auto sharedData = toml::parse<toml::ordered_type_config>(SharedConfigFilePath.string());
+            TomlData = std::move(sharedData).as_table();
+            if (TomlData.is_empty()) {
+                logger::warn("Parsed shared settings TOML is empty");
+                return false;
+            }
+
+            return DeserializeStructsFromTOML();
+        }
+        catch (const toml::exception& e) {
+            logger::error("TOML exception loading shared settings: {}", e.what());
+            return false;
+        }
+        catch (const std::exception& e) {
+            logger::error("Exception loading shared settings: {}", e.what());
+            return false;
+        }
+        catch (...) {
+            logger::error("Unknown exception loading shared settings");
+            return false;
+        }
+    }
+
+    bool Config::SaveSharedToml() {
+        try {
+            if (!_fileManager.CheckOrCreateFile(SharedConfigFilePath)) {
+                logger::error("Could not check or create shared settings file");
+                return false;
+            }
+
+            if (!SaveTOMLToFile(TomlData, SharedConfigFilePath)) {
+                logger::error("Failed to save shared settings TOML to file");
+                return false;
+            }
+
+            logger::info("Shared settings saved successfully");
+            return true;
+        }
+        catch (const toml::exception& e) {
+            logger::error("TOML exception saving shared settings: {}", e.what());
+            return false;
+        }
+        catch (const std::exception& e) {
+            logger::error("Exception saving shared settings: {}", e.what());
+            return false;
+        }
+        catch (...) {
+            logger::error("Unknown exception saving shared settings");
+            return false;
+        }
+    }
+
+    bool Config::IsSharedSettingsEnabled(const toml::ordered_value& a_toml) {
+        try {
+            if (a_toml.is_table() && a_toml.contains("Extensions")) {
+                const auto ext = toml::find_or<SettingsExtensions_t>(a_toml, "Extensions", SettingsExtensions_t{});
+                return ext.bShareSettingsGlobally;
+            }
+            // Fallback for older cn-build saves that stored bShareSettingsGlobally under [Advanced]
+            if (a_toml.is_table() && a_toml.contains("Advanced") && a_toml.at("Advanced").is_table() && a_toml.at("Advanced").contains("bShareSettingsGlobally")) {
+                return toml::find_or<bool>(a_toml.at("Advanced"), "bShareSettingsGlobally", true);
+            }
+            return SettingsExtensions_t{}.bShareSettingsGlobally;
+        }
+        catch (const toml::exception& e) {
+            logger::warn("Could not inspect shared settings flag from save-local TOML: {}", e.what());
+            return false;
+        }
+        catch (const std::exception& e) {
+            logger::warn("Exception inspecting shared settings flag: {}", e.what());
+            return false;
+        }
+        catch (...) {
+            logger::warn("Unknown exception inspecting shared settings flag");
             return false;
         }
     }

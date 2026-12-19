@@ -181,7 +181,7 @@ namespace {
 				return false;
 			}
 			auto giantref = gianthandle.get().get();
-			if (!TinyCalamityActive(giantref)) {
+			if (!giantref || !TinyCalamityCoreActive(giantref) || !TinyCalamityHasShrinkingGaze(giantref)) {
 				return false;
 			}
 
@@ -197,7 +197,7 @@ namespace {
 namespace GTS {
 
 	void StartShrinkingGaze(Actor* giant) {
-		if (Runtime::HasPerk(giant, Runtime::PERK.GTSPerkShrinkingGaze) && giant->IsPlayerRef()) {
+		if (giant && TinyCalamityHasShrinkingGaze(giant)) {
 			Task_ShrinkingGazeTask(giant);
 		}
 	}

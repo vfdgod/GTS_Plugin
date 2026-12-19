@@ -1,4 +1,5 @@
 #include "Managers/Damage/LaunchActor.hpp"
+#include "Extensions/StompAssist.hpp"
 #include "Managers/GTSSizeManager.hpp"
 
 #include "Config/Config.hpp"
@@ -104,6 +105,9 @@ namespace GTS {
 		}
 		if (AnimationVars::Tiny::IsBeingGrinded(tiny)) {
 			return; // Disallow to launch if we're grinding an actor
+		}
+		if (Ext::IsStompAssistActive(tiny)) {
+			return; // Keep stomp-assist targets underfoot until stomp damage lands
 		}
 
 		float BaseDamage = Damage_Shockwave_LaunchActor * Config::Balance.fSizeDamageMult;

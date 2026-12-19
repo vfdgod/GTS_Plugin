@@ -30,6 +30,7 @@
 #include "UI/Windows/Settings/Categories/Actions.hpp"
 #include "UI/Windows/Settings/Categories/Widgets.hpp"
 #include "UI/Windows/Settings/Categories/Collision.hpp"
+#include "UI/Windows/Settings/Categories/Extensions.hpp"
 
 #include "Version.hpp"
 #include "git.h"
@@ -153,6 +154,7 @@ namespace GTS {
 		CategoryMgr->AddCategory(std::make_unique<CategoryWidgets>());
 		CategoryMgr->AddCategory(std::make_unique<CategoryKeybinds>());
 		CategoryMgr->AddCategory(std::make_unique<CategoryAdvanced>());
+		CategoryMgr->AddCategory(std::make_unique<CategoryExtensions>());
 
 		BuildFooterText();
 

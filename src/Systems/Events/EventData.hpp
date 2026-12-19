@@ -204,6 +204,13 @@ namespace GTS {
 		Stomped,
 	};
 
+	enum class FootActionDamageLimitKind {
+		None,
+		NormalStomp,
+		StrongStomp,
+		Trample,
+	};
+
 	enum class GrowthAnimation {
 		None,
 		Growth_1,

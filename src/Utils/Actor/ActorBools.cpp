@@ -6,8 +6,81 @@
 #include "Utils/Actions/VoreUtils.hpp"
 #include "Utils/Actor/ActorBools.hpp"
 #include "Config/Config.hpp"
+#include "Data/Persistent.hpp"
 
 namespace GTS {
+
+	namespace {
+		using FollowerSimulationToggle = bool PersistentActorData::*;
+
+		bool HasRealTinyCalamity(Actor* giant) {
+			if (!giant) {
+				return false;
+			}
+			if (auto TranData = Transient::GetActorData(giant)) {
+				if (TranData->TinyCalamityActive) {
+					return true;
+				}
+			}
+			return IsHumanoid(giant) ? Runtime::HasMagicEffect(giant, Runtime::MGEF.GTSEffectTinyCalamity) : false;
+		}
+
+		bool IsSimulationToggleEnabled(Actor* giant, bool playerToggle, FollowerSimulationToggle followerToggle) {
+			if (!giant) {
+				return false;
+			}
+			if (giant->IsPlayerRef()) {
+				return playerToggle;
+			}
+			if (!followerToggle || !IsTeammate(giant)) {
+				return false;
+			}
+			const auto data = Persistent::GetActorData(giant);
+			return data && (data->*followerToggle);
+		}
+
+		bool IsActorSimulatingTinyCalamity(Actor* giant) {
+			return giant &&
+				!HasRealTinyCalamity(giant) &&
+				IsSimulationToggleEnabled(
+					giant,
+					Config::Extensions.PlayerTinyCalamity.bActive,
+					&PersistentActorData::bTinyCalamitySimulationActive
+				);
+		}
+
+		bool IsTinyCalamityFeatureEnabled(Actor* giant, bool playerToggle, FollowerSimulationToggle followerToggle) {
+			if (!giant) {
+				return false;
+			}
+			if (HasRealTinyCalamity(giant)) {
+				return true;
+			}
+			return IsActorSimulatingTinyCalamity(giant) && IsSimulationToggleEnabled(giant, playerToggle, followerToggle);
+		}
+
+		template <class PerkEntry>
+		bool HasPerkOrSimulationToggle(Actor* giant, const PerkEntry& perk, bool playerToggle, FollowerSimulationToggle followerToggle) {
+			if (!giant) {
+				return false;
+			}
+			if (HasRealTinyCalamity(giant)) {
+				return Runtime::HasPerk(giant, perk);
+			}
+			return IsActorSimulatingTinyCalamity(giant) && IsSimulationToggleEnabled(giant, playerToggle, followerToggle);
+		}
+
+		template <class PerkEntry>
+		bool HasTeamPerkOrSimulationToggle(Actor* giant, const PerkEntry& perk, bool playerToggle, FollowerSimulationToggle followerToggle) {
+			if (!giant) {
+				return false;
+			}
+			if (HasRealTinyCalamity(giant)) {
+				return Runtime::HasPerkTeam(giant, perk);
+			}
+			return IsActorSimulatingTinyCalamity(giant) && IsSimulationToggleEnabled(giant, playerToggle, followerToggle);
+		}
+	}
 
 	bool IsInSexlabAnim(Actor* actor_1, Actor* actor_2) {
 		if (actor_1 && actor_2){
@@ -393,14 +466,95 @@ namespace GTS {
 		return actor ? Runtime::HasKeyword(actor, Runtime::KYWD.GTSKeywordCountAsFollower) : false;
 	}
 
-	bool TinyCalamityActive(Actor* giant) { // Tiny Calamity should work only on Humanoids
-		if (auto TranData = Transient::GetActorData(giant)) { // Should save fps a bit compared to checking MGEF
-			return TranData->TinyCalamityActive;
-		}
-		return IsHumanoid(giant) ? Runtime::HasMagicEffect(giant, Runtime::MGEF.GTSEffectTinyCalamity) : false;
+	bool TinyCalamityCoreActive(Actor* giant) { // Real Tiny Calamity effect OR active simulation core
+		return HasRealTinyCalamity(giant) || IsActorSimulatingTinyCalamity(giant);
+	}
+
+	bool TinyCalamityActive(Actor* giant) { // Action-boost gate: real effect OR simulated ActionBoost
+		return TinyCalamityActionBoostActive(giant);
+	}
+
+	bool TinyCalamitySprintBoostActive(Actor* giant) {
+		return IsTinyCalamityFeatureEnabled(
+			giant,
+			Config::Extensions.PlayerTinyCalamity.bSprintBoost,
+			&PersistentActorData::bTinyCalamitySimulationSprintBoost
+		);
+	}
+
+	bool TinyCalamityActionBoostActive(Actor* giant) {
+		return IsTinyCalamityFeatureEnabled(
+			giant,
+			Config::Extensions.PlayerTinyCalamity.bActionBoost,
+			&PersistentActorData::bTinyCalamitySimulationActionBoost
+		);
+	}
+
+	bool TinyCalamityShrinkBoostActive(Actor* giant) {
+		return IsTinyCalamityFeatureEnabled(
+			giant,
+			Config::Extensions.PlayerTinyCalamity.bShrinkBoost,
+			&PersistentActorData::bTinyCalamitySimulationShrinkBoost
+		);
+	}
+
+	bool TinyCalamityAttributeBoostActive(Actor* giant) {
+		return IsTinyCalamityFeatureEnabled(
+			giant,
+			Config::Extensions.PlayerTinyCalamity.bAttributeBoost,
+			&PersistentActorData::bTinyCalamitySimulationAttributeBoost
+		);
+	}
+
+	bool TinyCalamityHasRefresh(Actor* giant) {
+		return HasPerkOrSimulationToggle(
+			giant,
+			Runtime::PERK.GTSPerkTinyCalamityRefresh,
+			Config::Extensions.PlayerTinyCalamity.bRefresh,
+			&PersistentActorData::bTinyCalamitySimulationRefresh
+		);
+	}
+
+	bool TinyCalamityHasAug(Actor* giant) {
+		return HasPerkOrSimulationToggle(
+			giant,
+			Runtime::PERK.GTSPerkTinyCalamityAug,
+			Config::Extensions.PlayerTinyCalamity.bAug,
+			&PersistentActorData::bTinyCalamitySimulationAug
+		);
+	}
+
+	bool TinyCalamityHasSizeSteal(Actor* giant) {
+		return HasTeamPerkOrSimulationToggle(
+			giant,
+			Runtime::PERK.GTSPerkTinyCalamitySizeSteal,
+			Config::Extensions.PlayerTinyCalamity.bSizeSteal,
+			&PersistentActorData::bTinyCalamitySimulationSizeSteal
+		);
+	}
+
+	bool TinyCalamityHasRage(Actor* giant) {
+		return HasTeamPerkOrSimulationToggle(
+			giant,
+			Runtime::PERK.GTSPerkTinyCalamityRage,
+			Config::Extensions.PlayerTinyCalamity.bRage,
+			&PersistentActorData::bTinyCalamitySimulationRage
+		);
+	}
+
+	bool TinyCalamityHasShrinkingGaze(Actor* giant) {
+		return HasPerkOrSimulationToggle(
+			giant,
+			Runtime::PERK.GTSPerkShrinkingGaze,
+			Config::Extensions.PlayerTinyCalamity.bShrinkingGaze,
+			&PersistentActorData::bTinyCalamitySimulationShrinkingGaze
+		);
 	}
 
 	bool TinyCalamity_ShouldShrinkFirst(Actor* giant, Actor* tiny, float size_diff_requirement, float shrink_until, float shrink_rate_normal, float shrink_rate_sneak) {
+		if (!giant || !tiny) {
+			return false;
+		}
 		if (!giant->IsPlayerRef() && !Config::AI.bCalamityShrinksFirst) {
 			return false; // Allow cursed and weird ass looking anims to happen
 		}

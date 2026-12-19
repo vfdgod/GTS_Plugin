@@ -1,6 +1,7 @@
 #include "Managers/Animation/Stomp_Normal.hpp"
 #include "Managers/Animation/Stomp_Under.hpp"
 #include "Managers/Animation/AnimationManager.hpp"
+#include "Extensions/StompAssist.hpp"
 
 #include "Utils/Actions/AutoAim/AimAssist.hpp"
 
@@ -23,12 +24,15 @@ namespace {
 	std::random_device rd;
 	std::mt19937 e2(rd());
 
-	void DoStompOrUnderStomp(Actor* giant, const std::string_view name) {
+	void DoStompOrUnderStomp(Actor* giant, const std::string_view name, bool right, bool useAssist) {
 		float WasteStamina = 25.0f;
 		if (Runtime::HasPerk(giant, Runtime::PERK.GTSPerkDestructionBasics)) {
 			WasteStamina *= 0.65f;
 		}
 		if (GetAV(giant, ActorValue::kStamina) > WasteStamina) {
+			if (useAssist) {
+				Ext::TryStompAssist(giant, right, Ext::StompAssistAction::Normal);
+			}
 			AnimationManager::StartAnim(name, giant);
 		} else {
 			NotifyWithSound(giant, "You're too tired to perform stomp");
@@ -100,7 +104,7 @@ namespace {
 		const float PerformChanceNPC = Config::AI.Stomp.fStompGrindProbability;
 		const bool IsPlayer = giant->IsPlayerRef();
 		Rumbling::Once(rumble, giant, shake_power, 0.0f, Node, 1.10f);
-		DoDamageEffect(giant, Damage_Stomp * perk, Radius_Stomp, 10, 0.25f, Event, 1.0f, Source);
+		DoDamageEffect(giant, Damage_Stomp * perk, Radius_Stomp, 10, 0.25f, Event, 1.0f, Source, false, FootActionDamageLimitKind::NormalStomp);
 		DoDustExplosion(giant, dust + (animSpeed * 0.05f), Event, Node);
 		StompManager::PlayNewOrOldStomps(giant, 1.0f, Event, Node, false);
 		
@@ -145,7 +149,7 @@ namespace {
 				auto giant = giantHandle.get().get();
 
 				Rumbling::Once(rumble, giant, shake_power, 0.0f, Node, 0.0f);
-				DoDamageEffect(giant, Damage_Stomp * perk, Radius_Stomp, 25, 0.25f, Event, 1.0f, DamageSource::CrushedRight);
+				DoDamageEffect(giant, Damage_Stomp * perk, Radius_Stomp, 25, 0.25f, Event, 1.0f, DamageSource::CrushedRight, false, FootActionDamageLimitKind::NormalStomp);
 				DoDustExplosion(giant, dust + (animSpeed * 0.05f), Event, Node);
 				StompManager::PlayNewOrOldStomps(giant, 1.0f + animSpeed/14, Event, RNode, false);
 
@@ -234,7 +238,7 @@ namespace {
 
 		const std::string_view StompType_R = UnderStomp ? "UnderStompRight" : "StompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompLeft" : "StompLeft";
-		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R);
+		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R, !Left, !UnderStomp);
 	}
 }
 

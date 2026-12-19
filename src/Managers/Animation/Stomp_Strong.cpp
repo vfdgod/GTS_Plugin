@@ -1,6 +1,7 @@
 #include "Managers/Animation/Stomp_Strong.hpp"
 #include "Managers/Animation/Stomp_Under.hpp"
 #include "Managers/Animation/AnimationManager.hpp"
+#include "Extensions/StompAssist.hpp"
 
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
 #include "Managers/Audio/Footstep.hpp"
@@ -36,7 +37,7 @@ namespace {
 	const std::string_view RNode = "NPC R Foot [Rft ]";
 	const std::string_view LNode = "NPC L Foot [Lft ]";
 
-	void DoStompOrUnderStomp(Actor* player, const std::string_view name, bool Understomp) {
+	void DoStompOrUnderStomp(Actor* player, const std::string_view name, bool Understomp, bool right) {
 		float WasteStamina = 70.0f * GetWasteMult(player);
 
 		std::string_view message = "You're too tired to perform heavy stomp";
@@ -51,6 +52,9 @@ namespace {
 		}
 
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
+			if (!Understomp) {
+				Ext::TryStompAssist(player, right, Ext::StompAssistAction::Strong);
+			}
 			AnimationManager::StartAnim(name, player);
 		} else {
 			NotifyWithSound(player, message);
@@ -106,7 +110,7 @@ namespace {
 		float Augment = PerkHandler::Perks_Cataclysmic_EmpowerStomp(giant);
 		bool GotStacks = PerkHandler::Perks_Cataclysmic_HasStacks(giant);
 
-		DoDamageEffect(giant, Damage_Stomp_Strong * damage * perk * Augment, Radius_Stomp_Strong, 5, 0.35f, Event, 1.0f, Source);
+		DoDamageEffect(giant, Damage_Stomp_Strong * damage * perk * Augment, Radius_Stomp_Strong, 5, 0.35f, Event, 1.0f, Source, false, FootActionDamageLimitKind::StrongStomp);
 		DoImpactRumble(giant, Node, rumble);
 
 		if (!GotStacks) { 
@@ -229,7 +233,7 @@ namespace {
 
 		const std::string_view StompType_R = UnderStomp ? "UnderStompStrongRight" : "StrongStompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompStrongLeft" : "StrongStompLeft";
-		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R, UnderStomp);
+		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R, UnderStomp, !Left);
 	}
 }
 

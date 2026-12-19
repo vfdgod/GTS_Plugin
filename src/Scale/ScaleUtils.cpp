@@ -140,7 +140,7 @@ namespace GTS {
 			}
 		}
 
-		if (TinyCalamityActive(tiny)) {
+		if (TinyCalamityAttributeBoostActive(tiny)) {
 			TinyScale += 1.50f * GetCalamityPowerLevel(tiny);
 		}
 

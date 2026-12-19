@@ -91,10 +91,10 @@ namespace {
     }
 
     void RefreshDuration(Actor* giant) {
-        if (Runtime::HasPerk(giant, Runtime::PERK.GTSPerkTinyCalamityAug)) {
-            AttributeManager::OverrideSMTBonus(0.75f); // Reduce speed after crush
+        if (TinyCalamityHasAug(giant)) {
+            AttributeManager::OverrideSMTBonus(giant, 0.75f); // Reduce speed after crush
         } else {
-            AttributeManager::OverrideSMTBonus(0.35f); // Reduce more speed after crush
+            AttributeManager::OverrideSMTBonus(giant, 0.35f); // Reduce more speed after crush
         }
     }
 
@@ -135,17 +135,20 @@ namespace GTS {
             return false;
         }
         bool perform = false;
-        if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkTinyCalamityRage) && TinyCalamityActive(giant) && !giant->IsSneaking()) {
-            float threshold = 0.25f;
+        if (TinyCalamityHasRage(giant) && TinyCalamityCoreActive(giant) && !giant->IsSneaking()) {
+            float base_threshold = 0.25f;
             float level_bonus = std::clamp(GetGtsSkillLevel(giant) - 70.0f, 0.0f, 0.30f);
-            threshold += level_bonus;
-            threshold *= GetCalamityPowerLevelScaled(giant, 0.5f);
+            base_threshold += level_bonus;
+            base_threshold *= GetCalamityPowerLevelScaled(giant, 0.5f);
 
             float duration = 0.35f;
 
             bool OnCooldown = IsActionOnCooldown(giant, CooldownSource::Misc_TinyCalamity_WrathfulCalamity);
             for (auto tiny: preys) {
                 if (tiny) {
+                    if (!giant->IsPlayerRef() && IsEssential(giant, tiny)) {
+                        continue;
+                    }
                     if ((IsHuman(tiny) || IsHumanoid(tiny)) && IsHostile(giant, tiny)) {
                         float health = GetHealthPercentage(tiny);
 
@@ -155,7 +158,7 @@ namespace GTS {
                         float min_cap = SizeManager::BalancedMode() ? 0.5f : 1.0f;
                         float difference = std::clamp(gts_hp / tiny_hp, min_cap, giant->IsPlayerRef() ? 2.0f : 4.0f); // Npc's can 1shot at full hp
 
-                        threshold *= difference;
+                        float threshold = base_threshold * difference;
 
                         if (health <= threshold && !OnCooldown) {
                             if (IsBeingHeld(giant, tiny) || IsRagdolled(tiny)) {
@@ -216,8 +219,8 @@ namespace GTS {
 
     void TinyCalamity_ShrinkActor(Actor* giant, Actor* tiny, float shrink) {
        GTS_PROFILE_SCOPE("TinyCalamity: ShrinkActor");
-        if (TinyCalamityActive(giant)) {
-            bool HasPerk = Runtime::HasPerk(giant, Runtime::PERK.GTSPerkTinyCalamitySizeSteal);
+        if (TinyCalamityShrinkBoostActive(giant)) {
+            bool HasPerk = TinyCalamityHasSizeSteal(giant);
             float limit = Minimum_Actor_Scale / GetSizeFromBoundingBox(tiny);
             if (HasPerk) {
 				DamageAV(giant, ActorValue::kHealth, -shrink * 1.25f);
@@ -334,8 +337,8 @@ namespace GTS {
 
     void TinyCalamity_SeekActors(Actor* giant) {
        GTS_PROFILE_SCOPE("TinyCalamity: SeekActors");
-        if (giant->IsPlayerRef()) {
-            if (giant->AsActorState()->IsSprinting() && TinyCalamityActive(giant)) {
+        if (giant && (giant->IsPlayerRef() || IsTeammate(giant))) {
+            if (giant->AsActorState()->IsSprinting() && TinyCalamitySprintBoostActive(giant)) {
                 auto node = find_node(giant, "NPC Pelvis [Pelv]");
                 if (!node) {
                     return;
@@ -419,6 +422,9 @@ namespace GTS {
     // Manages SMT bonus speed
     void TinyCalamity_BonusSpeed(Actor* giant) {
 		auto Attributes = Persistent::GetActorData(giant);
+		if (!Attributes) {
+			return;
+		}
 		float Gigantism = 1.0f + (Ench_Aspect_GetPower(giant) * 0.25f);
 
         float speed = 1.0f; 
@@ -427,9 +433,9 @@ namespace GTS {
 
 		float& currentspeed = Attributes->fSMTRunSpeed;
         // SMT Active and sprinting
-		if (giant->AsActorState()->IsSprinting() && TinyCalamityActive(giant)) {
+		if (giant->AsActorState()->IsSprinting() && TinyCalamitySprintBoostActive(giant)) {
 
-			if (Runtime::HasPerk(giant, Runtime::PERK.GTSPerkTinyCalamityAug)) {
+			if (TinyCalamityHasAug(giant)) {
 				speed = 1.25f;
                 decay = 1.5f;
 				cap = 1.10f;
