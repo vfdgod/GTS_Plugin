@@ -25,6 +25,8 @@ namespace {
 	//For Bottom Rings
 	constexpr std::string_view CalfBoneRName = "NPC R RearCalf [RrClf]";
 	constexpr std::string_view CalfBoneLName = "NPC L RearCalf [LrClf]";
+	constexpr std::string_view FallbackCalfBoneRName = "NPC R Calf [RClf]";
+	constexpr std::string_view FallbackCalfBoneLName = "NPC L Calf [LClf]";
 
 	float& Z(RE::hkVector4& v) noexcept { return v.quad.m128_f32[2]; }
 
@@ -380,7 +382,7 @@ namespace GTS {
 						if (m_originalData.hasVertecesShape && m_originalData.convexVerteces.size() == 18) { // Bone driven updates only for humanoids with 18-vertex shapes
 
 							if (IsHuman(Target)) {
-								if ((Target->IsPlayerRef() && Target->GetActorBase()->GetSex() != SEX::kMale) || (Config::Collision.bEnableBoneDrivenCollisionUpdatesFollowers && IsTeammate(Target))) {
+								if ((Target->IsPlayerRef() && IsFemale(Target, true)) || (Config::Collision.bEnableBoneDrivenCollisionUpdatesFollowers && IsTeammate(Target))) {
 
 									AdjustBoneDrivenHuman(); // Clamped inside function
 									updateControllerFields(true);
@@ -483,6 +485,9 @@ namespace GTS {
 							// ---- Lower Ring
 							{
 								std::vector<NiAVObject*> boneList = FindBones({CalfBoneRName, CalfBoneLName});
+								if (boneList.empty()) {
+									boneList = FindBones({FallbackCalfBoneRName, FallbackCalfBoneLName});
+								}
 
 								if (boneList.empty()) return;
 

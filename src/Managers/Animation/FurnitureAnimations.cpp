@@ -8,13 +8,13 @@ using namespace GTS;
 namespace {
 
     void idleChairGetUp(AnimationEventData& data) { // When standing up, leaving chair
-        if (IsFemale(&data.giant)) {
+        if (IsFemale(&data.giant, true)) {
             FurnitureManager::GetSingleton().Furniture_EnableButtHitboxes(&data.giant, FurnitureDamageSwitch::DisableDamage);
         }
     }
 
     void ChairIdle(AnimationEventData& data) { // When sit anim fires, initial impact
-        if (IsFemale(&data.giant)) {
+        if (IsFemale(&data.giant, true)) {
 		    FurnitureManager::GetSingleton().Furniture_EnableButtHitboxes(&data.giant, FurnitureDamageSwitch::EnableDamage);
         }
 	}
