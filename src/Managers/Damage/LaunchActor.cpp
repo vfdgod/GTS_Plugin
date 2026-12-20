@@ -26,9 +26,10 @@ using namespace GTS;
 namespace {
 	constexpr float BASE_CHECK_DISTANCE = 20.0f;
 	constexpr std::array<std::string_view, 2> THIGH_NODES  = { "NPC L Thigh [LThg]", "NPC R Thigh [RThg]" };
-	constexpr std::array<std::array<std::string_view, 2>, 2> BREAST_NODES = {{
-		{ "L Breast03",   "R Breast03"   },   
-		{ "NPC L Breast", "NPC R Breast" }    
+	constexpr std::array<std::array<std::string_view, 2>, 3> BREAST_NODES = {{
+		{ "L Breast03",        "R Breast03"        },   
+		{ "NPC L Breast",      "NPC R Breast"      },
+		{ "NPC Spine2 [Spn2]", "NPC Spine2 [Spn2]" }
 	}};
 
 	std::vector<NiPoint3> GetPairPoints(Actor* giant, const std::array<std::string_view, 2>& names) {
@@ -88,6 +89,8 @@ namespace {
 		} else if (BreastL && BreastR) {
 			LaunchActor::LaunchAtNode(giant, radius, power, BreastL);
 			LaunchActor::LaunchAtNode(giant, radius, power, BreastR);
+		} else if (auto Spine2 = find_node(giant, "NPC Spine2 [Spn2]")) {
+			LaunchActor::LaunchAtNode(giant, radius, power, Spine2);
 		}
 	}
 }

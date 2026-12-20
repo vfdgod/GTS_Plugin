@@ -242,24 +242,19 @@ namespace {
 
 				float shake_power = Rumble_ButtCrush_ButtImpact * dust * damage;
 
-				if (ButtR && ButtL) {
-					if (ThighL && ThighR) {
-						DoDamageAtPoint(giantref, Radius_ButtCrush_Impact, Damage_ButtCrush_ButtImpact * damage, ThighL, 4, 0.70f, 0.8f, DamageSource::Booty);
-						DoDamageAtPoint(giantref, Radius_ButtCrush_Impact, Damage_ButtCrush_ButtImpact * damage, ThighR, 4, 0.70f, 0.8f, DamageSource::Booty);
-						DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, "NPC R Butt");
-						DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, "NPC L Butt");
-						DoLaunch(giantref, 2.25f * perk, 5.0f, FootEvent::Butt);
-						DoFootstepSound(giantref, 1.25f, FootEvent::Right, RNode);
-						
-						Rumbling::Once("Butt_L", giantref, shake_power * smt, 0.075f, "NPC R Butt", 0.0f);
-						Rumbling::Once("Butt_R", giantref, shake_power * smt, 0.075f, "NPC L Butt", 0.0f);
-					}
+				if (ThighL && ThighR) {
+					const std::string_view buttNodeR = ButtR ? "NPC R Butt" : "NPC Pelvis [Pelv]";
+					const std::string_view buttNodeL = ButtL ? "NPC L Butt" : "NPC Pelvis [Pelv]";
+					DoDamageAtPoint(giantref, Radius_ButtCrush_Impact, Damage_ButtCrush_ButtImpact * damage, ThighL, 4, 0.70f, 0.8f, DamageSource::Booty);
+					DoDamageAtPoint(giantref, Radius_ButtCrush_Impact, Damage_ButtCrush_ButtImpact * damage, ThighR, 4, 0.70f, 0.8f, DamageSource::Booty);
+					DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, buttNodeR);
+					DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, buttNodeL);
+					DoLaunch(giantref, 2.25f * perk, 5.0f, FootEvent::Butt);
+					DoFootstepSound(giantref, 1.25f, FootEvent::Right, RNode);
+					
+					Rumbling::Once("Butt_L", giantref, shake_power * smt, 0.075f, buttNodeR, 0.0f);
+					Rumbling::Once("Butt_R", giantref, shake_power * smt, 0.075f, buttNodeL, 0.0f);
 				} else {
-					if (!ButtR) {
-						Notify("Error: Missing Butt Nodes"); // Will help people to troubleshoot it. Not everyone has 3BB/XPMS32 body.
-						Notify("Error: effects not inflicted");
-						Notify("install 3BBB/XP32 Skeleton");
-					}
 					if (!ThighL) {
 						Notify("Error: Missing Thigh Nodes");
 						Notify("Error: effects not inflicted");

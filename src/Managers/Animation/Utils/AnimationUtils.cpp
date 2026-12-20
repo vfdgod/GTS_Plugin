@@ -1379,20 +1379,27 @@ namespace GTS {
 
 		NiPoint3 TargetA = NiPoint3();
 		NiPoint3 TargetB = NiPoint3();
-		std::vector<std::string_view> bone_names = {
-			"L Breast03",
-			"R Breast03"
+		auto resolveHeartBone = [&](std::string_view primary, std::string_view fallback) -> NiAVObject* {
+			if (auto* b = find_node(giant, primary)) {
+				return b;
+			}
+			if (auto* b = find_node(giant, fallback)) {
+				return b;
+			}
+			return find_node(giant, "NPC Spine2 [Spn2]");
 		};
-		std::uint32_t bone_count = static_cast<uint32_t>(bone_names.size());
-		for (auto &bone_name_A : bone_names) {
-			auto bone = find_node(giant, bone_name_A);
+		const std::array<NiAVObject*, 2> heart_bones = {
+			resolveHeartBone("L Breast03", "NPC L Breast"),
+			resolveHeartBone("R Breast03", "NPC R Breast")
+		};
+		for (auto* bone : heart_bones) {
 			if (!bone) {
 				Notify("Error: Breast Nodes could not be found.");
 				Notify("Actor without nodes: {}", giant->GetDisplayFullName());
 				Notify("Suggestion: install XP32 skeleton.");
 				return NiPoint3();
 			}
-			TargetA += (bone->world.translate) * (1.0f/bone_count);
+			TargetA += (bone->world.translate) * 0.5f;
 		}
 
 		TargetB += tiny->GetPosition();

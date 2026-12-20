@@ -20,7 +20,7 @@ namespace {
 	constexpr float EMPOWER_CHANCE = 75.0f; 	// in%
 
 	void PerformMoanAndParticle(Actor* caster, float& power, float& shakePower, bool dualCast) {
-		if (caster && IsFemale(caster) && !IsActionOnCooldown(caster, CooldownSource::Emotion_Moan) && RandomBool(EMPOWER_CHANCE)) {
+		if (caster && IsFemale(caster, true) && !IsActionOnCooldown(caster, CooldownSource::Emotion_Moan) && RandomBool(EMPOWER_CHANCE)) {
 			for (auto Foot: {"NPC L Foot [Lft ]", "NPC R Foot [Rft ]"}) {
 				auto FootNode = find_node(caster, Foot);
 				if (FootNode) {

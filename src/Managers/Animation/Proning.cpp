@@ -61,6 +61,9 @@ namespace {
 				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, BreastL, 400, 0.10f, 1.33f, DamageSource::BreastImpact);
 				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, BreastR, 400, 0.10f, 1.33f, DamageSource::BreastImpact);
 				return true;
+			} else if (auto Spine2 = find_node(giantref, "NPC Spine2 [Spn2]")) {
+				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, Spine2, 400, 0.10f, 1.33f, DamageSource::BreastImpact);
+				return true;
 			}
 			return false;
 		});
@@ -90,6 +93,8 @@ namespace {
 		} else if (BreastL && BreastR) {
 			Rumbling::Once("BreastDot_L", giant, 0.10f, 0.025f, "NPC L Breast", 0.0f);
 			Rumbling::Once("BreastDot_R", giant, 0.10f, 0.025f, "NPC R Breast", 0.0f);
+		} else if (find_node(giant, "NPC Spine2 [Spn2]")) {
+			Rumbling::Once("BreastDot_L", giant, 0.10f, 0.025f, "NPC Spine2 [Spn2]", 0.0f);
 		}
 		
 		
@@ -126,6 +131,9 @@ namespace {
 			} else if (BreastL && BreastR) {
 				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, BreastL, 200, 0.10f, 1.0f, DamageSource::BreastImpact);
 				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, BreastR, 200, 0.10f, 1.0f, DamageSource::BreastImpact);
+				return true;
+			} else if (auto Spine2 = find_node(giantref, "NPC Spine2 [Spn2]")) {
+				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, Spine2, 200, 0.10f, 1.0f, DamageSource::BreastImpact);
 				return true;
 			}
 			return false;

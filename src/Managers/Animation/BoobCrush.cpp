@@ -144,6 +144,10 @@ namespace {
 				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, BreastL, 400, 0.10f, 1.33f, DamageSource::BreastImpact);
 				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, BreastR, 400, 0.10f, 1.33f, DamageSource::BreastImpact);
 				return true;
+			} else if (auto Spine2 = find_node(giantref, "NPC Spine2 [Spn2]")) {
+				Rumbling::Once("BreastDot_L", giantref, shake_power, 0.025f, "NPC Spine2 [Spn2]", 0.0f);
+				DoDamageAtPoint(giant, Radius_BreastCrush_BreastDOT, Damage_BreastCrush_BreastDOT * damage, Spine2, 400, 0.10f, 1.33f, DamageSource::BreastImpact);
+				return true;
 			}
 			return false;
 		});
@@ -240,6 +244,13 @@ namespace {
 			DoLaunch(giant, 2.25f * perk, 5.0f, FootEvent::Breasts);
 			Rumbling::Once("Breast_L", giant, shake_power * smt, 0.075f, "NPC L Breast", 0.0f);
 			Rumbling::Once("Breast_R", giant, shake_power * smt, 0.075f, "NPC R Breast", 0.0f);
+			ModGrowthCount(giant, 0, true); // Reset limit
+		} else if (auto Spine2 = find_node(giant, "NPC Spine2 [Spn2]")) {
+			DoDamageAtPoint(giant, Radius_BreastCrush_BreastImpact, Damage_BreastCrush_BreastImpact * damage, Spine2, 4, 0.70f, 0.8f, DamageSource::BreastImpact);
+			DoDustExplosion(giant, 1.25f * dust + damage/10, FootEvent::Left, "NPC Spine2 [Spn2]");
+			DoFootstepSound(giant, 1.25f, FootEvent::Right, "NPC Spine2 [Spn2]");
+			DoLaunch(giant, 2.25f * perk, 5.0f, FootEvent::Breasts);
+			Rumbling::Once("Breast_L", giant, shake_power * smt, 0.075f, "NPC Spine2 [Spn2]", 0.0f);
 			ModGrowthCount(giant, 0, true); // Reset limit
 		} else {
 			if (!BreastR) {

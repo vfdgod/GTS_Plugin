@@ -70,13 +70,15 @@ namespace {
 		float shake_power = Rumble_Cleavage_Impact * dust * damage;
 
 		DoDamageAtPoint(giant, Radius_BreastCrush_BreastImpact, Damage_BreastCrush_BreastImpact * damage, BreastL, 4, 0.70f, 0.8f, DamageSource::BreastImpact);
-		DoDamageAtPoint(giant, Radius_BreastCrush_BreastImpact, Damage_BreastCrush_BreastImpact * damage, BreastR, 4, 0.70f, 0.8f, DamageSource::BreastImpact);
-		DoDustExplosion(giant, 1.25f * dust + damage/10, FootEvent::Right, "NPC R Breast");
-		DoDustExplosion(giant, 1.25f * dust + damage/10, FootEvent::Left, "NPC L Breast");
-		Rumbling::Once("Breast_L", giant, shake_power * smt, 0.075f, "NPC L Breast", 0.0f);
-		Rumbling::Once("Breast_R", giant, shake_power * smt, 0.075f, "NPC R Breast", 0.0f);
-		DoFootstepSound(giant, 1.25f, FootEvent::Right, "NPC R Breast");
-		DoFootstepSound(giant, 1.25f, FootEvent::Right, "NPC L Breast");
+		if (BreastR != BreastL) {
+			DoDamageAtPoint(giant, Radius_BreastCrush_BreastImpact, Damage_BreastCrush_BreastImpact * damage, BreastR, 4, 0.70f, 0.8f, DamageSource::BreastImpact);
+		}
+		DoDustExplosion(giant, 1.25f * dust + damage/10, FootEvent::Right, breast_R);
+		DoDustExplosion(giant, 1.25f * dust + damage/10, FootEvent::Left, breast_L);
+		Rumbling::Once("Breast_L", giant, shake_power * smt, 0.075f, breast_L, 0.0f);
+		Rumbling::Once("Breast_R", giant, shake_power * smt, 0.075f, breast_R, 0.0f);
+		DoFootstepSound(giant, 1.25f, FootEvent::Right, breast_R);
+		DoFootstepSound(giant, 1.25f, FootEvent::Right, breast_L);
 		DoLaunch(giant, 2.25f * perk, 5.0f, FootEvent::Breasts);
 	}
 
@@ -90,6 +92,8 @@ namespace {
 			PerformBreastDamage(giant, BreastR03, BreastL03, "L Breast03", "R Breast03");
 		} else if (BreastL && BreastR) { // Non 3BB
 			PerformBreastDamage(giant, BreastR, BreastL, "NPC L Breast", "NPC R Breast");
+		} else if (auto Spine2 = find_node(giant, "NPC Spine2 [Spn2]")) { // Male / non-3BB fallback
+			PerformBreastDamage(giant, Spine2, Spine2, "NPC Spine2 [Spn2]", "NPC Spine2 [Spn2]");
 		} else { // Notify user about skill issue
 			if (!BreastR) {
 				Notify("Error: Missing Breast Nodes"); // Will help people to troubleshoot it. Not everyone has 3BB/XPMS32 body.

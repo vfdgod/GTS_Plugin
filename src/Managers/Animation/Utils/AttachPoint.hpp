@@ -268,9 +268,23 @@ namespace GTS {
 			"L Breast02",
 			"R Breast02"
 		};
+		auto resolveBreastNode = [&](std::string_view bone_name) -> NiAVObject* {
+			if (auto* b = find_node(giant, bone_name)) {
+				return b;
+			}
+			if (bone_name == "L Breast02") {
+				if (auto* b = find_node(giant, "NPC L Breast")) return b;
+				return find_node(giant, "NPC Spine2 [Spn2]");
+			}
+			if (bone_name == "R Breast02") {
+				if (auto* b = find_node(giant, "NPC R Breast")) return b;
+				return find_node(giant, "NPC Spine2 [Spn2]");
+			}
+			return nullptr;
+		};
 		std::uint32_t bone_count = static_cast<uint32_t>(bone_names.size());
 		for (auto bone_name: bone_names) {
-			auto bone = find_node(giant, bone_name);
+			auto bone = resolveBreastNode(bone_name);
 			if (!bone) {
 				Notify("Error: Breast Nodes could not be found.");
 				Notify("Make sure the XP32 Skeleton is installed");
@@ -324,8 +338,15 @@ namespace GTS {
 		NiPoint3 centerBonePos = NiPoint3();
 		NiPoint3 upBonePos = NiPoint3();
 
+		auto resolveCleavageNode = [&](std::string_view primary, std::string_view fallback1, std::string_view fallback2) -> NiAVObject* {
+			if (auto* b = find_node(giant, primary)) return b;
+			if (auto* b = find_node(giant, fallback1)) return b;
+			return find_node(giant, fallback2);
+		};
+
 		for (auto bone_name: bone_names) {
-			auto bone = find_node(giant, bone_name);
+			const std::string_view fb = (bone_name == "L Breast02") ? "NPC L Breast" : "NPC R Breast";
+			auto bone = resolveCleavageNode(bone_name, fb, "NPC Spine2 [Spn2]");
 			if (!bone) {
 				Notify("ERROR: Breast 02 bones not found");
 				Notify("Install 3BB/XPMS32");
@@ -339,7 +360,8 @@ namespace GTS {
 
 		// Center bone
 		for (const std::string_view& bone_name : center_bone_names) {
-			auto bone = find_node(giant, bone_name);
+			const std::string_view fb = (bone_name == "L Breast01") ? "NPC L Breast" : "NPC R Breast";
+			auto bone = resolveCleavageNode(bone_name, fb, "NPC Spine1 [Spn1]");
 			if (!bone) {
 				Notify("ERROR: Breast 01 bones not found");
 				Notify("Install 3BB/XPMS32");

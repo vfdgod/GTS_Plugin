@@ -102,7 +102,7 @@ namespace GTS {
 	std::vector<Actor*> FindFemaleTeammates() {
 		std::vector<Actor*> finalActors;
 		for (auto actor : find_actors()) {
-			if (IsTeammate(actor) && IsFemale(actor)) {
+			if (IsTeammate(actor) && IsFemale(actor, true)) {
 				finalActors.push_back(actor);
 			}
 		}

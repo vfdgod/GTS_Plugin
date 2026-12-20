@@ -53,7 +53,7 @@ struct SettingsGeneral_t {
     bool bDynamicAnimspeed = true;
     bool bEnableHighHeels = true;
     bool bHighheelsFurniture = true;
-    bool bEnableMales = false;
+    bool bEnableMales = true;
     bool bAllActorSizeEffects = false;
     bool bEnableFOVEdits = true;
 

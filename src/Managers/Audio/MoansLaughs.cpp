@@ -144,7 +144,7 @@ namespace GTS {
             return;
         }
 
-        if (IsHuman(actor) && IsFemale(actor) && !IsActionOnCooldown(actor, CD_Source)) {
+        if (IsHuman(actor) && IsFemale(actor, true) && !IsActionOnCooldown(actor, CD_Source)) {
             ApplyActionCooldown(actor, CD_Source);
             float Scale = get_visual_scale(actor);
             std::string SoundToPlay;
@@ -185,7 +185,7 @@ namespace GTS {
     	if (!actor->IsPlayerRef() && Config::Audio.bMoanLaughPCExclusive) {
             return;
         }
-        if (IsHuman(actor) && IsFemale(actor) && !IsActionOnCooldown(actor, CD_Source)) {
+        if (IsHuman(actor) && IsFemale(actor, true) && !IsActionOnCooldown(actor, CD_Source)) {
             ApplyActionCooldown(actor, CD_Source);
             float Scale = get_visual_scale(actor);
             std::string SoundToPlay;
