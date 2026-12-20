@@ -10,6 +10,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <sstream>
 #include <unordered_set>
@@ -86,6 +87,9 @@ namespace {
 	std::string g_audioPathPrefix;
 	std::string g_audioStatusText = "等待游戏数据加载";
 	std::vector<ManagedSndrEntry> g_managedSndrs;
+	std::shared_ptr<const GTS::Ext::OverrideManager::OverrideSnapshot> g_uiSnapshot =
+		std::make_shared<GTS::Ext::OverrideManager::OverrideSnapshot>();
+	void RefreshUiSnapshotLocked();
 
 	// Complete list of 123 GTS.esp SNDR records covered by the Rexzilla audio pack.
 	constexpr ManagedSndrSpec kManagedSndrs[] = {
@@ -562,6 +566,74 @@ namespace {
 				g_audioStatusText = fmt::format("实时热替换生效中（{} / {} 个 SNDR）", totalActive, totalReady);
 			}
 		}
+		RefreshUiSnapshotLocked();
+	}
+
+	void RefreshUiSnapshotLocked() {
+		using GTS::Ext::OverrideManager::OverrideSnapshot;
+
+		auto snap = std::make_shared<OverrideSnapshot>();
+		snap->OarApiConnected = g_oarApiConnected;
+		snap->OarStatusText = g_oarStatusText;
+		snap->AnimOverrideActive = g_animOverrideActive.load(std::memory_order_relaxed);
+		snap->TotalOarHkxCount = g_totalOarHkxCount;
+		snap->OarSubmods = g_oarSubmods;
+		snap->AudioPathVerified = g_audioPathVerified;
+		snap->AudioPathPrefix = g_audioPathPrefix;
+		snap->AudioStatusText = g_audioStatusText;
+		snap->FemaleUnlockActive = g_femaleUnlockActive.load(std::memory_order_relaxed);
+
+		constexpr const char* kGroupKeys[] = { "walk", "stomp", "jumpland", "laugh", "moan" };
+		constexpr const char* kGroupNames[] = {
+			"行走脚步",
+			"轻/重踩踏",
+			"跳跃落地",
+			"笑声/战吼",
+			"成长/吞噬/喘息"
+		};
+		constexpr const char* kGroupTargets[] = {
+			"HighHeels + HighHeels_Alt (x1.5 ~ x96+)",
+			"Stomps/Light + Strong (x2 ~ x96+) + HeavyStomp",
+			"JumpLands (x2 ~ x96+) + FootstepLand_L",
+			"Laugh_Crush / Struggle / Overkill / Superiority",
+			"Moan_Absorption / Crush / Growth / Vore / RipCloth / HugDrain"
+		};
+
+		snap->AudioGroups.resize(static_cast<size_t>(AudioGroupKind::kTotal));
+		for (size_t i = 0; i < snap->AudioGroups.size(); ++i) {
+			auto& group = snap->AudioGroups[i];
+			group.GroupKey = kGroupKeys[i];
+			group.DisplayName = kGroupNames[i];
+			group.TargetSummary = kGroupTargets[i];
+			group.Enabled = IsGroupEnabledInConfig(static_cast<AudioGroupKind>(i));
+		}
+
+		std::unordered_set<std::string> countedRexDirs;
+		for (const auto& entry : g_managedSndrs) {
+			const size_t groupIndex = static_cast<size_t>(entry.Group);
+			if (groupIndex >= snap->AudioGroups.size()) {
+				continue;
+			}
+
+			auto& group = snap->AudioGroups[groupIndex];
+			++group.TotalSndrs;
+			++snap->TotalManagedSndrs;
+			if (!entry.RexIDs.empty()) {
+				++group.ReadySndrs;
+				const std::string dirKey = ToLowerAscii(entry.RexRelDir);
+				if (countedRexDirs.insert(dirKey).second) {
+					group.RexWavFiles += entry.RexIDs.size();
+					snap->TotalRexWavFiles += entry.RexIDs.size();
+				}
+			}
+			if (entry.CurrentlyRex) {
+				++group.ActiveSndrs;
+				++snap->TotalActiveSndrs;
+			}
+		}
+
+		std::shared_ptr<const OverrideSnapshot> immutableSnapshot = std::move(snap);
+		std::atomic_store_explicit(&g_uiSnapshot, std::move(immutableSnapshot), std::memory_order_release);
 	}
 
 	void InitMixerSlot(MixerCategorySlot& a_slot, RE::TESDataHandler* a_dh, RE::FormID a_id, const char* a_mod) {
@@ -680,6 +752,7 @@ namespace GTS::Ext::OverrideManager {
 		if (!g_oarConditionsInterface) {
 			g_oarApiConnected = false;
 			g_oarStatusText = "未检测到 OpenAnimationReplacer.dll（动画覆盖开关无法控制 OAR）";
+			RefreshUiSnapshotLocked();
 			logger::warn("[OverrideManager] OpenAnimationReplacer Conditions API unavailable.");
 			return;
 		}
@@ -707,6 +780,7 @@ namespace GTS::Ext::OverrideManager {
 				logger::error("[OverrideManager] OAR custom condition registration failed.");
 				break;
 		}
+		RefreshUiSnapshotLocked();
 	}
 
 	void OnDataLoaded() {
@@ -771,6 +845,10 @@ namespace GTS::Ext::OverrideManager {
 		g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 
 		if (a_queueAudioToMainThread) {
+			{
+				std::scoped_lock lock(g_stateMutex);
+				RefreshUiSnapshotLocked();
+			}
 			if (auto* tasks = SKSE::GetTaskInterface()) {
 				tasks->AddTask([]() {
 					std::scoped_lock lock(g_stateMutex);
@@ -788,6 +866,7 @@ namespace GTS::Ext::OverrideManager {
 			ApplyAudioOverridesNowLocked();
 			ApplyGameAudioMixerNowLocked();
 		}
+		RefreshUiSnapshotLocked();
 	}
 
 	void SyncGameAudioMixer(bool a_queueToMainThread) {
@@ -854,12 +933,17 @@ namespace GTS::Ext::OverrideManager {
 
 	void SetFemaleUnlockFromGeneral(bool a_enableMales) {
 		Config::Extensions.Overrides.bUnlockFemaleRestrictions = a_enableMales;
+		std::scoped_lock lock(g_stateMutex);
 		g_femaleUnlockActive.store(a_enableMales, std::memory_order_relaxed);
+		RefreshUiSnapshotLocked();
 	}
 
 	void RescanDiskAssets() {
 		{
 			std::scoped_lock lock(g_stateMutex);
+			const auto& ov = Config::Extensions.Overrides;
+			g_animOverrideActive.store(ov.bEnableAnimationOverride, std::memory_order_relaxed);
+			g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 			ScanOarSubmodsLocked();
 			if (g_dataLoaded) {
 				if (!g_audioPathVerified) {
@@ -867,11 +951,8 @@ namespace GTS::Ext::OverrideManager {
 				}
 				ScanRexzillaAudioForEntriesLocked();
 			}
+			RefreshUiSnapshotLocked();
 		}
-
-		const auto& ov = Config::Extensions.Overrides;
-		g_animOverrideActive.store(ov.bEnableAnimationOverride, std::memory_order_relaxed);
-		g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 
 		if (auto* tasks = SKSE::GetTaskInterface()) {
 			tasks->AddTask([]() {
@@ -879,6 +960,7 @@ namespace GTS::Ext::OverrideManager {
 				if (g_dataLoaded) {
 					ApplyAudioOverridesNowLocked(true);
 				}
+				RefreshUiSnapshotLocked();
 			});
 			return;
 		}
@@ -887,6 +969,7 @@ namespace GTS::Ext::OverrideManager {
 		if (g_dataLoaded) {
 			ApplyAudioOverridesNowLocked(true);
 		}
+		RefreshUiSnapshotLocked();
 	}
 
 	bool IsAnimationOverrideActive() noexcept {
@@ -931,70 +1014,8 @@ namespace GTS::Ext::OverrideManager {
 		return std::clamp(vol.fMasterGain, 0.0f, 3.0f) * std::clamp(groupGain, 0.0f, 3.0f);
 	}
 
-	OverrideSnapshot GetSnapshot() {
-		std::scoped_lock lock(g_stateMutex);
-
-		OverrideSnapshot snap;
-		snap.OarApiConnected = g_oarApiConnected;
-		snap.OarStatusText = g_oarStatusText;
-		snap.AnimOverrideActive = g_animOverrideActive.load(std::memory_order_relaxed);
-		snap.TotalOarHkxCount = g_totalOarHkxCount;
-		snap.OarSubmods = g_oarSubmods;
-
-		snap.AudioPathVerified = g_audioPathVerified;
-		snap.AudioPathPrefix = g_audioPathPrefix;
-		snap.AudioStatusText = g_audioStatusText;
-		snap.FemaleUnlockActive = g_femaleUnlockActive.load(std::memory_order_relaxed);
-
-		constexpr const char* kGroupKeys[] = { "walk", "stomp", "jumpland", "laugh", "moan" };
-		constexpr const char* kGroupNames[] = {
-			"行走脚步",
-			"轻/重踩踏",
-			"跳跃落地",
-			"笑声/战吼",
-			"成长/吞噬/喘息"
-		};
-		constexpr const char* kGroupTargets[] = {
-			"HighHeels + HighHeels_Alt (x1.5 ~ x96+)",
-			"Stomps/Light + Strong (x2 ~ x96+) + HeavyStomp",
-			"JumpLands (x2 ~ x96+) + FootstepLand_L",
-			"Laugh_Crush / Struggle / Overkill / Superiority",
-			"Moan_Absorption / Crush / Growth / Vore / RipCloth / HugDrain"
-		};
-
-		snap.AudioGroups.resize(static_cast<size_t>(AudioGroupKind::kTotal));
-		for (size_t i = 0; i < snap.AudioGroups.size(); ++i) {
-			auto& g = snap.AudioGroups[i];
-			g.GroupKey = kGroupKeys[i];
-			g.DisplayName = kGroupNames[i];
-			g.TargetSummary = kGroupTargets[i];
-			g.Enabled = IsGroupEnabledInConfig(static_cast<AudioGroupKind>(i));
-		}
-
-		std::unordered_set<std::string> countedRexDirs;
-		for (const auto& entry : g_managedSndrs) {
-			const size_t gi = static_cast<size_t>(entry.Group);
-			if (gi >= snap.AudioGroups.size()) {
-				continue;
-			}
-			auto& g = snap.AudioGroups[gi];
-			++g.TotalSndrs;
-			++snap.TotalManagedSndrs;
-			if (!entry.RexIDs.empty()) {
-				++g.ReadySndrs;
-				const std::string dirKey = ToLowerAscii(entry.RexRelDir);
-				if (countedRexDirs.insert(dirKey).second) {
-					g.RexWavFiles += entry.RexIDs.size();
-					snap.TotalRexWavFiles += entry.RexIDs.size();
-				}
-			}
-			if (entry.CurrentlyRex) {
-				++g.ActiveSndrs;
-				++snap.TotalActiveSndrs;
-			}
-		}
-
-		return snap;
+	std::shared_ptr<const OverrideSnapshot> GetSnapshot() {
+		return std::atomic_load_explicit(&g_uiSnapshot, std::memory_order_acquire);
 	}
 
 }

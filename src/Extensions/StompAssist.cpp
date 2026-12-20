@@ -161,10 +161,6 @@ namespace GTS::Ext {
                 });
             }
 
-            std::sort(targets.begin(), targets.end(), [](const StompAssistTarget& a_lhs, const StompAssistTarget& a_rhs) {
-                return a_lhs.distance < a_rhs.distance;
-            });
-
             return targets;
         }
 
@@ -280,20 +276,24 @@ namespace GTS::Ext {
             return;
         }
 
+        const std::size_t maxTargets = cfg.bMultiTarget
+            ? std::clamp<std::size_t>(cfg.iMaxTargets, 1, 8)
+            : 1;
         auto targets = CollectTargets(a_giant, footPoints.front());
         if (targets.empty()) {
             return;
         }
 
-        const std::size_t maxTargets = cfg.bMultiTarget
-            ? std::clamp<std::size_t>(cfg.iMaxTargets, 1, 8)
-            : 1;
+        const auto minHeapCompare = [](const StompAssistTarget& a_lhs, const StompAssistTarget& a_rhs) {
+            return a_lhs.distance > a_rhs.distance;
+        };
+        std::make_heap(targets.begin(), targets.end(), minHeapCompare);
 
         std::size_t attached = 0;
-        for (const auto& target : targets) {
-            if (attached >= maxTargets) {
-                break;
-            }
+        while (!targets.empty() && attached < maxTargets) {
+            std::pop_heap(targets.begin(), targets.end(), minHeapCompare);
+            StompAssistTarget target = std::move(targets.back());
+            targets.pop_back();
 
             Actor* tiny = target.handle.get().get();
             if (!tiny) {

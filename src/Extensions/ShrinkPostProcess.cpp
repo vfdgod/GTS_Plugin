@@ -158,35 +158,33 @@ namespace GTS::Ext {
         DrainShrunkActorValue(a_actor, player, ActorValue::kMagicka, scaleRatio);
     }
 
-    void ManageShrinkAttackBlock(Actor* a_actor) {
+    void ManageShrinkAttackBlock(Actor* a_actor, TransientActorData* a_transient) {
         if (!a_actor || a_actor->IsPlayerRef()) {
             return;
         }
 
-        auto transient = Transient::GetActorData(a_actor);
-        if (!transient) {
+        if (!a_transient) {
             return;
         }
 
         if (ShouldBlockShrunkAttacks(a_actor)) {
             SetAttacksDisabled(a_actor, true);
-            transient->ShrinkAttackBlockActive = true;
+            a_transient->ShrinkAttackBlockActive = true;
             return;
         }
 
-        if (transient->ShrinkAttackBlockActive) {
+        if (a_transient->ShrinkAttackBlockActive) {
             SetAttacksDisabled(a_actor, false);
-            transient->ShrinkAttackBlockActive = false;
+            a_transient->ShrinkAttackBlockActive = false;
         }
     }
 
-    void UpdateFollowerCombatAIRestrictions(Actor* a_actor) {
+    void UpdateFollowerCombatAIRestrictions(Actor* a_actor, TransientActorData* a_transient) {
         if (!a_actor || a_actor->IsPlayerRef()) {
             return;
         }
 
-        auto transient = Transient::GetActorData(a_actor);
-        if (!transient) {
+        if (!a_transient) {
             return;
         }
 
@@ -197,23 +195,23 @@ namespace GTS::Ext {
             SetAttackFlags(a_actor, true);
             if ((a_actor->formFlags & noAIAcquireFlag) == 0) {
                 a_actor->formFlags |= noAIAcquireFlag;
-                transient->FollowerNoAIAcquireAdded = true;
+                a_transient->FollowerNoAIAcquireAdded = true;
             }
 
             if (auto state = a_actor->AsActorState(); state && state->actorState2.weaponState != WEAPON_STATE::kSheathed) {
                 state->actorState2.weaponState = WEAPON_STATE::kWantToSheathe;
             }
-            transient->FollowerGTOnlyActive = true;
+            a_transient->FollowerGTOnlyActive = true;
             return;
         }
 
-        if (transient->FollowerNoAIAcquireAdded) {
+        if (a_transient->FollowerNoAIAcquireAdded) {
             a_actor->formFlags &= ~noAIAcquireFlag;
-            transient->FollowerNoAIAcquireAdded = false;
+            a_transient->FollowerNoAIAcquireAdded = false;
         }
-        if (transient->FollowerGTOnlyActive) {
+        if (a_transient->FollowerGTOnlyActive) {
             SetAttacksDisabled(a_actor, false);
-            transient->FollowerGTOnlyActive = false;
+            a_transient->FollowerGTOnlyActive = false;
         }
     }
 
@@ -222,8 +220,9 @@ namespace GTS::Ext {
             return;
         }
         ManageShrinkResourceSteal(a_actor);
-        ManageShrinkAttackBlock(a_actor);
-        UpdateFollowerCombatAIRestrictions(a_actor);
+        TransientActorData* transient = a_actor->IsPlayerRef() ? nullptr : Transient::GetActorData(a_actor);
+        ManageShrinkAttackBlock(a_actor, transient);
+        UpdateFollowerCombatAIRestrictions(a_actor, transient);
     }
 
 }

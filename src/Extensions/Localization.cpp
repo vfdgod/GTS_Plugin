@@ -23,6 +23,33 @@ namespace GTS::L10n {
         std::atomic<bool> g_enabled{ true };
         std::atomic<bool> g_hasEntries{ false };
         std::atomic<bool> g_initialized{ false };
+        std::mutex g_languagesMutex;
+        std::vector<std::string> g_availableLanguages;
+        bool g_availableLanguagesInitialized = false;
+
+        void RefreshAvailableLanguages() {
+            std::vector<std::string> languages;
+            const auto dir = FileUtils::_basePath / "Localization";
+            std::error_code ec;
+            if (std::filesystem::exists(dir, ec) && !ec && std::filesystem::is_directory(dir, ec)) {
+                for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+                    if (ec) {
+                        break;
+                    }
+                    if (entry.is_regular_file(ec) && entry.path().extension() == ".toml") {
+                        languages.push_back(entry.path().stem().string());
+                    }
+                }
+            }
+            std::ranges::sort(languages);
+            if (languages.empty()) {
+                languages.push_back("zh_CN");
+            }
+
+            std::scoped_lock lock(g_languagesMutex);
+            g_availableLanguages = std::move(languages);
+            g_availableLanguagesInitialized = true;
+        }
 
         std::string SanitizeLanguageCode(std::string_view a_lang) {
             std::string out;
@@ -250,12 +277,15 @@ namespace GTS::L10n {
         g_enabled.store(Config::Extensions.Localization.bEnable, std::memory_order_release);
         g_initialized.store(true, std::memory_order_release);
         LoadIntoStorage(Config::Extensions.Localization.sLanguage);
+        RefreshAvailableLanguages();
     }
 
     bool Reload() {
         g_enabled.store(Config::Extensions.Localization.bEnable, std::memory_order_release);
         g_initialized.store(true, std::memory_order_release);
-        return LoadIntoStorage(Config::Extensions.Localization.sLanguage);
+        const bool loaded = LoadIntoStorage(Config::Extensions.Localization.sLanguage);
+        RefreshAvailableLanguages();
+        return loaded;
     }
 
     void SyncWithConfig() {
@@ -299,22 +329,17 @@ namespace GTS::L10n {
     }
 
     std::vector<std::string> GetAvailableLanguages() {
-        std::vector<std::string> langs;
-        const auto dir = FileUtils::_basePath / "Localization";
-        std::error_code ec;
-        if (std::filesystem::exists(dir, ec) && std::filesystem::is_directory(dir, ec)) {
-            for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
-                if (ec) break;
-                if (entry.is_regular_file(ec) && entry.path().extension() == ".toml") {
-                    langs.push_back(entry.path().stem().string());
-                }
+        {
+            std::scoped_lock lock(g_languagesMutex);
+            if (g_availableLanguagesInitialized) {
+                return g_availableLanguages;
             }
         }
-        std::ranges::sort(langs);
-        if (langs.empty()) {
-            langs.push_back("zh_CN");
-        }
-        return langs;
+
+        RefreshAvailableLanguages();
+
+        std::scoped_lock lock(g_languagesMutex);
+        return g_availableLanguages;
     }
 
     const std::string* FindExact(const char* a_begin, const char* a_end) {
@@ -381,10 +406,7 @@ namespace GTS::L10n {
                 return a_label;
             }
             if (const auto cit = g_storage->labelCache.find(full); cit != g_storage->labelCache.end()) {
-                return cit->second->c_str();
-            }
-            if (!g_storage->exact.contains(visible) && (hashPos == std::string_view::npos || !g_storage->exact.contains(full))) {
-                return a_label;
+                return cit->second ? cit->second->c_str() : a_label;
             }
         }
 
@@ -394,7 +416,15 @@ namespace GTS::L10n {
             return a_label;
         }
         if (const auto cit = g_storage->labelCache.find(full); cit != g_storage->labelCache.end()) {
-            return cit->second->c_str();
+            return cit->second ? cit->second->c_str() : a_label;
+        }
+        if (!g_storage->exact.contains(visible) &&
+            (hashPos == std::string_view::npos || !g_storage->exact.contains(full))) {
+            constexpr size_t MAX_CACHED_LABELS = 4096;
+            if (g_storage->labelCache.size() < MAX_CACHED_LABELS) {
+                g_storage->labelCache.emplace(std::string(full), nullptr);
+            }
+            return a_label;
         }
 
         std::string built;

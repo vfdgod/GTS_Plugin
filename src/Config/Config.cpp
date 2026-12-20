@@ -2,6 +2,7 @@
 #include "Config/Util/SettingsOperations.hpp"
 #include "Extensions/Localization.hpp"
 #include "Extensions/OverrideManager.hpp"
+#include "Extensions/SizeLimitRules.hpp"
 
 namespace {
     std::string SanitizeFileNameComponent(std::string a_value) {
@@ -56,6 +57,7 @@ namespace GTS {
 
     bool Config::DeserializeStructsFromTOML() {
         const bool res = SettingsOperations::DeserializeAllStructsFromTOML(GetSingleton(), TomlData);
+        Ext::NormalizeSizeLimitRules();
         L10n::SyncWithConfig();
         Ext::OverrideManager::SyncWithConfig(true);
         return res;
@@ -64,6 +66,7 @@ namespace GTS {
     void Config::ResetToDefaults() {
         SettingsOperations::ResetAllStructsToDefaults(GetSingleton());
         TomlData = toml::ordered_table();
+        Ext::NormalizeSizeLimitRules();
         L10n::SyncWithConfig();
         Ext::OverrideManager::SyncWithConfig(true);
     }

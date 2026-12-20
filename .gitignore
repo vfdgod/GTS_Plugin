@@ -528,3 +528,6 @@ build/
 vcpkg
 .clangd
 Package/
+
+# Local agent instructions
+/agent.md

@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -61,6 +62,6 @@ namespace GTS::Ext::OverrideManager {
 	[[nodiscard]] bool IsRexzillaJumpLandActive() noexcept;
 	[[nodiscard]] float GetDescriptorVolumeMultiplier(const RE::BSISoundDescriptor* a_desc) noexcept;
 
-	[[nodiscard]] OverrideSnapshot GetSnapshot();
+	[[nodiscard]] std::shared_ptr<const OverrideSnapshot> GetSnapshot();
 
 }

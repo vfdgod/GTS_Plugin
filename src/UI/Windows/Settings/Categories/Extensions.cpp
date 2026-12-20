@@ -559,11 +559,11 @@ namespace GTS {
 				}
 				ImGui::SameLine();
 				ImGui::TextDisabled("动画 %zu 组(%zu) | 音频 %zu/%zu SNDR | 限制解除: %s",
-					snap.OarSubmods.size(),
-					snap.TotalOarHkxCount,
-					snap.TotalActiveSndrs,
-					snap.TotalManagedSndrs,
-					snap.FemaleUnlockActive ? "开启" : "关闭"
+					snap->OarSubmods.size(),
+					snap->TotalOarHkxCount,
+					snap->TotalActiveSndrs,
+					snap->TotalManagedSndrs,
+					snap->FemaleUnlockActive ? "开启" : "关闭"
 				);
 
 				// --- 1. Animation Override ---
@@ -572,21 +572,21 @@ namespace GTS {
 					Ext::OverrideManager::SyncWithConfig(true);
 				}
 				ImGui::TextColored(
-					(snap.OarApiConnected && snap.AnimOverrideActive) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+					(snap->OarApiConnected && snap->AnimOverrideActive) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
 					"状态：%s | %s",
-					snap.OarStatusText.c_str(),
-					snap.AnimOverrideActive ? "男性适配动画生效中" : "已暂停（当前使用原版 GTS 动画）"
+					snap->OarStatusText.c_str(),
+					snap->AnimOverrideActive ? "男性适配动画生效中" : "已暂停（当前使用原版 GTS 动画）"
 				);
-				ImGui::TextDisabled("已扫描子模组：%zu 组，共 %zu 个 .hkx 动画", snap.OarSubmods.size(), snap.TotalOarHkxCount);
+				ImGui::TextDisabled("已扫描子模组：%zu 组，共 %zu 个 .hkx 动画", snap->OarSubmods.size(), snap->TotalOarHkxCount);
 
 				const std::string animTreeLabel = fmt::format(
 					"查看动画覆盖明细（{} 组 / {} 个 .hkx）##OarDetailTree",
-					snap.OarSubmods.size(),
-					snap.TotalOarHkxCount
+					snap->OarSubmods.size(),
+					snap->TotalOarHkxCount
 				);
 				if (ImGui::TreeNode(animTreeLabel.c_str())) {
 					ImGui::TextDisabled("目录：Data/meshes/actors/character/animations/OpenAnimationReplacer/GTS_Male_SAM/");
-					if (snap.OarSubmods.empty()) {
+					if (snap->OarSubmods.empty()) {
 						ImGui::TextColored(ImUtil::Colors::Warning, "未检测到 GTS_Male_SAM OAR 动画包。");
 					} else if (ImGui::BeginTable("##OarSubmodsTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
 						ImGui::TableSetupColumn("子模组", ImGuiTableColumnFlags_WidthStretch, 0.36f);
@@ -595,7 +595,7 @@ namespace GTS {
 						ImGui::TableSetupColumn("条件联动", ImGuiTableColumnFlags_WidthFixed, 76.0f);
 						ImGui::TableHeadersRow();
 
-						for (const auto& sub : snap.OarSubmods) {
+						for (const auto& sub : snap->OarSubmods) {
 							ImGui::TableNextRow();
 							ImGui::TableNextColumn();
 							ImGui::TextUnformatted(sub.DisplayName.c_str());
@@ -609,9 +609,9 @@ namespace GTS {
 							ImGui::TableNextColumn();
 							if (sub.HasRuntimeCondition) {
 								ImGui::TextColored(
-									snap.AnimOverrideActive ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+									snap->AnimOverrideActive ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
 									"%s",
-									snap.AnimOverrideActive ? "已启用" : "已暂停"
+									snap->AnimOverrideActive ? "已启用" : "已暂停"
 								);
 							} else {
 								ImGui::TextColored(ImUtil::Colors::Warning, "未绑定");
@@ -643,15 +643,15 @@ namespace GTS {
 				}
 
 				ImGui::TextColored(
-					(snap.AudioPathVerified && snap.TotalActiveSndrs > 0) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+					(snap->AudioPathVerified && snap->TotalActiveSndrs > 0) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
 					"状态：%s",
-					snap.AudioStatusText.c_str()
+					snap->AudioStatusText.c_str()
 				);
 				ImGui::TextDisabled(
 					"独立音效库：Data/Sound/fx/GTS/Rexzilla/（已检测 %zu 个 WAV，覆盖 %zu / %zu 个 SNDR）",
-					snap.TotalRexWavFiles,
-					snap.TotalActiveSndrs,
-					snap.TotalManagedSndrs
+					snap->TotalRexWavFiles,
+					snap->TotalActiveSndrs,
+					snap->TotalManagedSndrs
 				);
 				if (ov.bEnableAudioOverride &&
 					((ov.bAudioLaughs && !Config::Audio.bLaughEnable) || (ov.bAudioMoans && !Config::Audio.bMoanEnable))) {
@@ -741,8 +741,8 @@ namespace GTS {
 
 				const std::string audioTreeLabel = fmt::format(
 					"查看音频覆盖明细（{} / {} 个 SNDR 生效）##AudioDetailTree",
-					snap.TotalActiveSndrs,
-					snap.TotalManagedSndrs
+					snap->TotalActiveSndrs,
+					snap->TotalManagedSndrs
 				);
 				if (ImGui::TreeNode(audioTreeLabel.c_str())) {
 					if (ImGui::BeginTable("##AudioGroupsTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
@@ -752,7 +752,7 @@ namespace GTS {
 						ImGui::TableSetupColumn("当前状态", ImGuiTableColumnFlags_WidthFixed, 84.0f);
 						ImGui::TableHeadersRow();
 
-						for (const auto& g : snap.AudioGroups) {
+						for (const auto& g : snap->AudioGroups) {
 							ImGui::TableNextRow();
 							ImGui::TableNextColumn();
 							ImGui::TextUnformatted(g.DisplayName.c_str());
@@ -833,12 +833,11 @@ namespace GTS {
 					L10n::SyncWithConfig();
 				}
 
-				auto languages = L10n::GetAvailableLanguages();
-				if (std::find(languages.begin(), languages.end(), loc.sLanguage) == languages.end() && !loc.sLanguage.empty()) {
-					languages.push_back(loc.sLanguage);
-				}
-
 				if (ImGui::BeginCombo("语言表", loc.sLanguage.c_str())) {
+					auto languages = L10n::GetAvailableLanguages();
+					if (std::find(languages.begin(), languages.end(), loc.sLanguage) == languages.end() && !loc.sLanguage.empty()) {
+						languages.push_back(loc.sLanguage);
+					}
 					for (const auto& lang : languages) {
 						const bool selected = (lang == loc.sLanguage);
 						if (ImGui::Selectable(lang.c_str(), selected)) {
@@ -1370,9 +1369,12 @@ namespace GTS {
 			if (ImGuiEx::ConditionalHeader("体型上限规则", DisableReason, !Config::Balance.bBalanceMode)) {
 				auto& sl = Config::Extensions.SizeLimit;
 				Ext::EnsureSizeLimitRulesInitialized();
+				bool rulesChanged = false;
 				sl.fActionFitExtraShrink = std::clamp(sl.fActionFitExtraShrink, 0.0f, ActionFitExtraShrinkMax);
 
-				ImGuiEx::CheckBox("启用体型上限规则", &sl.bEnabled, TEnable);
+				if (ImGuiEx::CheckBox("启用体型上限规则", &sl.bEnabled, TEnable)) {
+					Ext::InvalidateSizeLimitRulesCache();
+				}
 				ImGuiEx::CheckBox("随从仅使用 GT 动作", &sl.bFollowersGTOnly, TFollowersGTOnly);
 
 				float actionFitExtraShrink = sl.fActionFitExtraShrink;
@@ -1418,6 +1420,7 @@ namespace GTS {
 					ImGui::SameLine();
 					if (ImGuiEx::Button("添加规则", "把选中的分类加入规则列表，默认模式为“固定上限 1.0x”。")) {
 						rules.push_back(MakeDefaultRule(addableTargets[addTargetIndex]));
+						rulesChanged = true;
 					}
 				}
 				else {
@@ -1439,6 +1442,7 @@ namespace GTS {
 					if (!supportsActionFit && mode == LSizeLimitRuleMode_t::kActionFit) {
 						rule.sMode = EnumName(LSizeLimitRuleMode_t::kSystemAuto);
 						mode = LSizeLimitRuleMode_t::kSystemAuto;
+						rulesChanged = true;
 					}
 
 					bool deleteRule = false;
@@ -1450,7 +1454,9 @@ namespace GTS {
 					ImGui::SeparatorText(fmt::format("规则 {}: {}", i + 1, GetRuleTargetLabel(target)).c_str());
 					ImGuiEx::Tooltip(GetRuleTargetTooltip(target));
 
-					ImGui::Checkbox("启用", &rule.bEnabled);
+					if (ImGui::Checkbox("启用", &rule.bEnabled)) {
+						rulesChanged = true;
+					}
 
 					ImGui::SameLine();
 					ImGui::BeginDisabled(i == 0);
@@ -1474,7 +1480,9 @@ namespace GTS {
 					ImGui::TextWrapped("%s", GetRuleTargetTooltip(target));
 
 					if (RuleTargetSupportsCombatOnly(target)) {
-						ImGuiEx::CheckBox("仅限战斗中", &rule.bCombatOnly, GetRuleCombatOnlyTooltip(target));
+						if (ImGuiEx::CheckBox("仅限战斗中", &rule.bCombatOnly, GetRuleCombatOnlyTooltip(target))) {
+							rulesChanged = true;
+						}
 					}
 
 					if (ImGui::BeginCombo("模式", GetRuleModeLabel(mode))) {
@@ -1488,6 +1496,7 @@ namespace GTS {
 							if (ImGui::Selectable(GetRuleModeLabel(candidate), selected)) {
 								rule.sMode = EnumName(candidate);
 								mode = candidate;
+								rulesChanged = true;
 							}
 							if (selected) {
 								ImGui::SetItemDefaultFocus();
@@ -1502,6 +1511,7 @@ namespace GTS {
 						ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
 						if (ImGui::InputFloat("上限", &value, 0.05f, 0.50f, "%.2fx", ImGuiInputTextFlags_AutoSelectAll)) {
 							rule.fValue = std::clamp(value, SizeRuleFixedLimitMin, SizeRuleFixedLimitMax);
+						rulesChanged = true;
 						}
 						ImGui::SameLine();
 						ImGui::TextDisabled("固定值是绝对体型，不是相对自然体型的倍率。");
@@ -1526,17 +1536,20 @@ namespace GTS {
 
 					if (deleteRule) {
 						rules.erase(rules.begin() + static_cast<std::ptrdiff_t>(i));
+						rulesChanged = true;
 						continue;
 					}
 
 					if (moveUp && i > 0) {
 						std::swap(rules[i], rules[i - 1]);
+						rulesChanged = true;
 						--i;
 						continue;
 					}
 
 					if (moveDown && i + 1 < rules.size()) {
 						std::swap(rules[i], rules[i + 1]);
+						rulesChanged = true;
 						++i;
 						continue;
 					}
@@ -1544,6 +1557,9 @@ namespace GTS {
 					++i;
 				}
 
+				if (rulesChanged) {
+					Ext::NormalizeSizeLimitRules();
+				}
 				ImGui::Spacing();
 			}
 		}

@@ -2,7 +2,7 @@
 
 #include "Config/Config.hpp"
 #include "Constants.hpp"
-#include "Systems/Misc/Time.hpp"
+#include <atomic>
 
 namespace GTS::Ext {
 
@@ -14,6 +14,7 @@ namespace GTS::Ext {
         constexpr float ACTION_FIT_STRICTEST_THRESHOLD = Action_Vore + 0.01f;
         constexpr float ACTION_FIT_EXTRA_SHRINK_MAX = ACTION_FIT_RESULT_MAX - ACTION_FIT_RESULT_MIN;
         constexpr float SIZE_OVERRIDE_RESTORE_MAX = 1.0f;
+        std::atomic<std::uint64_t> g_rulesRevision{ 0 };
 
         struct ParsedSizeLimitRule {
             LSizeLimitRuleTarget_t Target = LSizeLimitRuleTarget_t::kHumanoidNPC;
@@ -122,18 +123,23 @@ namespace GTS::Ext {
 
         const std::vector<ParsedSizeLimitRule>& GetParsedRules() {
             struct RuleCache {
-                std::uint64_t Frame = std::numeric_limits<std::uint64_t>::max();
+                std::uint64_t Revision = std::numeric_limits<std::uint64_t>::max();
                 std::vector<ParsedSizeLimitRule> Rules;
             };
 
             thread_local RuleCache cache;
-            const auto currentFrame = Time::FramesElapsed();
-            if (cache.Frame == currentFrame) {
+            auto currentRevision = g_rulesRevision.load(std::memory_order_acquire);
+            if (cache.Revision == currentRevision) {
                 return cache.Rules;
             }
 
             EnsureSizeLimitRulesInitialized();
-            cache.Frame = currentFrame;
+            currentRevision = g_rulesRevision.load(std::memory_order_acquire);
+            if (cache.Revision == currentRevision) {
+                return cache.Rules;
+            }
+
+            cache.Revision = currentRevision;
             cache.Rules.clear();
             cache.Rules.reserve(Config::Extensions.SizeLimit.Rules.size());
 
@@ -255,12 +261,23 @@ namespace GTS::Ext {
                 AppendMigratedLegacyRule(limitCfg.Rules, LSizeLimitRuleTarget_t::kFollower, Config::Balance.fMaxFollowerSize);
                 AppendMigratedLegacyOtherRules(limitCfg.Rules, Config::Balance.fMaxOtherSize);
             }
+            for (auto& rule : limitCfg.Rules) {
+                NormalizeSizeLimitRule(rule);
+            }
             limitCfg.bInitialized = true;
+            InvalidateSizeLimitRulesCache();
         }
+    }
 
-        for (auto& rule : limitCfg.Rules) {
+    void NormalizeSizeLimitRules() {
+        for (auto& rule : Config::Extensions.SizeLimit.Rules) {
             NormalizeSizeLimitRule(rule);
         }
+        InvalidateSizeLimitRulesCache();
+    }
+
+    void InvalidateSizeLimitRulesCache() {
+        g_rulesRevision.fetch_add(1, std::memory_order_release);
     }
 
     bool SizeLimitRulesActive() {
