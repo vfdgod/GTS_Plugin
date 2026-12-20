@@ -28,7 +28,7 @@ namespace {
 	struct ManagedSndrSpec {
 		RE::FormID LocalFormID;
 		AudioGroupKind Group;
-		const char* RexRelDir; // Relative to Data\Sound\fx\GTS\Rexzilla\
+		const char* RexRelDir; // Relative to Data/Sound/fx/GTS/Rexzilla
 	};
 
 	struct ManagedSndrEntry {
