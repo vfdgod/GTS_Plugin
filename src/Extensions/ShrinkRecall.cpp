@@ -2,6 +2,7 @@
 
 #include "Config/Config.hpp"
 #include "Extensions/SizeLimitRules.hpp"
+#include "Extensions/StompAssist.hpp"
 #include "Managers/Input/InputManager.hpp"
 #include "Managers/MaxSizeManager.hpp"
 
@@ -14,7 +15,7 @@ namespace GTS::Ext::ShrinkRecall {
         constexpr float RECALL_SEARCH_RADIUS_MAX = 20000.0f;
         constexpr float RECALL_PAUSE_MIN = 0.0f;
         constexpr float RECALL_PAUSE_MAX = 10.0f;
-        constexpr float RECALL_PLAYER_DISTANCE_MIN = 60.0f;
+        constexpr float RECALL_PLAYER_DISTANCE_MIN = 25.0f;
         constexpr float RECALL_PLAYER_DISTANCE_MAX = 2000.0f;
         constexpr float RECALL_ACTOR_SPACING_MIN = 40.0f;
         constexpr float RECALL_ACTOR_SPACING_MAX = 1000.0f;
@@ -114,6 +115,9 @@ namespace GTS::Ext::ShrinkRecall {
                 }
             }
 
+            if (Ext::IsStompAssistActive(a_actor)) {
+                return false;
+            }
             if (AnimationVars::General::IsGTSBusy(a_actor) || AnimationVars::General::IsTransitioning(a_actor)) {
                 return false;
             }

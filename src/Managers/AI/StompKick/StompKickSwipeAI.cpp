@@ -6,6 +6,7 @@
 #include "Managers/Animation/Stomp_Under.hpp"
 #include "Utils/Actions/AutoAim/AutoAimUtils.hpp"
 #include "Extensions/StompAssist.hpp"
+#include "Managers/Damage/Utils/SizeDamageUtils.hpp"
 
 
 using namespace GTS;
@@ -42,8 +43,8 @@ namespace {
 		return false;
 	}
 
-	bool CanStompDead(Actor* a_Prey, float a_SizeDifference) {
-		if (a_Prey->IsDead() && a_SizeDifference < Action_Crush) {
+	bool CanStompDead(Actor* a_Pred, Actor* a_Prey, float a_SizeDifference) {
+		if (a_Prey->IsDead() && a_SizeDifference < GetEffectiveCrushThreshold(a_Pred, 1.0f)) {
 			return false;
 		}
 		return true;
@@ -71,7 +72,7 @@ namespace {
 			bonus = 2.0f; // +100% stomp distance
 		}
 
-		if (!CanStompDead(a_Prey, SizeDiff)) { // We don't want the follower to be stuck stomping corpses that can't be crushed.
+		if (!CanStompDead(a_Pred, a_Prey, SizeDiff)) { // We don't want the follower to be stuck stomping corpses that can't be crushed.
 			return false;
 		}
 

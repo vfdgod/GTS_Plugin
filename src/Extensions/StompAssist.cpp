@@ -15,40 +15,66 @@ namespace GTS::Ext {
 
     namespace {
 
+        struct StompAssistEntry {
+            FormID giantFormID = 0;
+            double until = 0.0;
+            std::uint64_t token = 0;
+        };
+
         std::mutex g_stompAssistLock;
-        std::unordered_map<FormID, double> g_stompAssistUntil;
+        std::unordered_map<FormID, StompAssistEntry> g_stompAssistEntries;
+        std::uint64_t g_nextAssistToken = 0;
 
         struct StompAssistTarget {
             ActorHandle handle;
             float distance = 0.0f;
         };
 
-        bool IsAssisted(FormID a_formID) {
+        bool IsAssistedAny(FormID a_formID) {
             std::scoped_lock lock(g_stompAssistLock);
             const double now = Time::WorldTimeElapsed();
-            auto it = g_stompAssistUntil.find(a_formID);
-            if (it == g_stompAssistUntil.end()) {
+            auto it = g_stompAssistEntries.find(a_formID);
+            if (it == g_stompAssistEntries.end()) {
                 return false;
             }
-            if (it->second <= now) {
-                g_stompAssistUntil.erase(it);
+            if (it->second.until <= now) {
+                g_stompAssistEntries.erase(it);
                 return false;
             }
             return true;
         }
 
-        double SetAssisted(FormID a_formID, double a_duration) {
-            const double until = Time::WorldTimeElapsed() + a_duration;
+        bool IsAssistedByOther(FormID a_tinyFormID, FormID a_giantFormID) {
             std::scoped_lock lock(g_stompAssistLock);
-            g_stompAssistUntil[a_formID] = until;
-            return until;
+            const double now = Time::WorldTimeElapsed();
+            auto it = g_stompAssistEntries.find(a_tinyFormID);
+            if (it == g_stompAssistEntries.end()) {
+                return false;
+            }
+            if (it->second.until <= now) {
+                g_stompAssistEntries.erase(it);
+                return false;
+            }
+            return it->second.giantFormID != a_giantFormID;
         }
 
-        void ClearAssisted(FormID a_formID, double a_expectedUntil) {
+        std::uint64_t SetAssisted(FormID a_tinyFormID, FormID a_giantFormID, double a_duration) {
+            const double until = Time::WorldTimeElapsed() + a_duration;
             std::scoped_lock lock(g_stompAssistLock);
-            auto it = g_stompAssistUntil.find(a_formID);
-            if (it != g_stompAssistUntil.end() && it->second == a_expectedUntil) {
-                g_stompAssistUntil.erase(it);
+            const std::uint64_t token = ++g_nextAssistToken;
+            g_stompAssistEntries[a_tinyFormID] = {
+                .giantFormID = a_giantFormID,
+                .until = until,
+                .token = token,
+            };
+            return token;
+        }
+
+        void ClearAssisted(FormID a_tinyFormID, std::uint64_t a_expectedToken) {
+            std::scoped_lock lock(g_stompAssistLock);
+            auto it = g_stompAssistEntries.find(a_tinyFormID);
+            if (it != g_stompAssistEntries.end() && it->second.token == a_expectedToken) {
+                g_stompAssistEntries.erase(it);
             }
         }
 
@@ -86,7 +112,7 @@ namespace GTS::Ext {
             return (
                 a_tiny->IsDead() ||
                 GetAV(a_tiny, ActorValue::kHealth) <= 0.0f ||
-                IsAssisted(a_tiny->formID) ||
+                IsAssistedByOther(a_tiny->formID, a_giant->formID) ||
                 IsBeingHeld(a_giant, a_tiny) ||
                 (transient && transient->AboutToBeEaten) ||
                 IsBetweenBreasts(a_tiny) ||
@@ -148,6 +174,11 @@ namespace GTS::Ext {
                 return false;
             }
 
+            // Release any active ShrinkRecall soft pause so StompAssist can reposition the actor cleanly.
+            if (auto* tinyTransient = Transient::GetActorData(a_tiny)) {
+                tinyTransient->RecallPauseTimer.StopGate();
+            }
+
             ActorHandle giantHandle = a_giant->CreateRefHandle();
             ActorHandle tinyHandle = a_tiny->CreateRefHandle();
             const FormID tinyFormID = a_tiny->formID;
@@ -155,35 +186,35 @@ namespace GTS::Ext {
             const std::string taskName = std::format("StompAssist_{}_{}", a_giant->formID, tinyFormID);
 
             TaskManager::Cancel(taskName);
-            const double assistUntil = SetAssisted(tinyFormID, a_duration);
+            const std::uint64_t assistToken = SetAssisted(tinyFormID, a_giant->formID, a_duration);
             AttachTo(a_giant, a_tiny, initialPosition);
             TaskManager::RunFor(taskName, a_duration, [=](auto& a_update) {
                 if (!giantHandle || !tinyHandle) {
-                    ClearAssisted(tinyFormID, assistUntil);
+                    ClearAssisted(tinyFormID, assistToken);
                     return false;
                 }
 
                 Actor* giantRef = giantHandle.get().get();
                 Actor* tinyRef = tinyHandle.get().get();
                 if (!giantRef || !tinyRef || tinyRef->IsDead()) {
-                    ClearAssisted(tinyFormID, assistUntil);
+                    ClearAssisted(tinyFormID, assistToken);
                     return false;
                 }
 
                 if (Time::WorldTimeElapsed() - startTime > a_duration || !CanDoDamage(giantRef, tinyRef, false)) {
-                    ClearAssisted(tinyFormID, assistUntil);
+                    ClearAssisted(tinyFormID, assistToken);
                     return false;
                 }
 
                 const NiPoint3 coordinates = GetAssistPosition(giantRef, tinyRef, a_right);
                 if (coordinates == NiPoint3(0.0f, 0.0f, 0.0f)) {
-                    ClearAssisted(tinyFormID, assistUntil);
+                    ClearAssisted(tinyFormID, assistToken);
                     return false;
                 }
 
                 AttachTo(giantRef, tinyRef, coordinates);
                 if (a_update.progress >= 1.0) {
-                    ClearAssisted(tinyFormID, assistUntil);
+                    ClearAssisted(tinyFormID, assistToken);
                     return false;
                 }
                 return true;
@@ -196,7 +227,7 @@ namespace GTS::Ext {
     }
 
     bool IsStompAssistActive(Actor* a_actor) {
-        return a_actor && IsAssisted(a_actor->formID);
+        return a_actor && IsAssistedAny(a_actor->formID);
     }
 
     float GetStompAssistSearchDistance(Actor* a_giant) {
@@ -233,7 +264,7 @@ namespace GTS::Ext {
         if (a_preferredTarget) {
             const auto transient = Transient::GetActorData(a_preferredTarget);
             const bool blockedState =
-                IsAssisted(a_preferredTarget->formID) ||
+                IsAssistedByOther(a_preferredTarget->formID, a_giant->formID) ||
                 IsBeingHeld(a_giant, a_preferredTarget) ||
                 (transient && transient->AboutToBeEaten) ||
                 IsBetweenBreasts(a_preferredTarget) ||

@@ -164,15 +164,30 @@ namespace GTS {
 		return value;
 	}
 
+	float GetBaseCrushThreshold() {
+		const auto& cfg = Config::Extensions.CrushThreshold;
+		if (cfg.bEnable) {
+			return std::clamp(cfg.fBaseSizeDiff, 0.5f, 100.0f);
+		}
+		return Action_Crush;
+	}
+
+	float GetEffectiveCrushThreshold(Actor* giant, float actionMultiplier) {
+		float threshold = GetBaseCrushThreshold() * actionMultiplier;
+		const auto& cfg = Config::Extensions.CrushThreshold;
+		if (giant && GetCalamityPowerLevel(giant) > 2.0f && (!cfg.bEnable || cfg.bApplyCalamityReduction)) {
+			threshold /= GetCalamityPowerLevelScaled(giant, 2.325f);
+		}
+		return threshold;
+	}
+
 	void CrushCheck(Actor* giant, Actor* tiny, float size_difference, float crush_threshold, DamageSource Cause) {
 		bool isDead = (GetAV(tiny, ActorValue::kHealth) <= 0.0f || tiny->IsDead());
 
-		if (GetCalamityPowerLevel(giant) > 2.0f) {
-			crush_threshold /= GetCalamityPowerLevelScaled(giant, 2.325f);
-		}
+		const float effectiveThreshold = GetEffectiveCrushThreshold(giant, crush_threshold);
 
 		if (isDead) {
-			const bool pastCrushThreshold = size_difference > Action_Crush * crush_threshold;
+			const bool pastCrushThreshold = size_difference > effectiveThreshold;
 			if (pastCrushThreshold && CrushManager::CanCrush(giant, tiny)) {
 				if (!Config::General.bLessGore) {
 					if (!IsMechanical(tiny)) {

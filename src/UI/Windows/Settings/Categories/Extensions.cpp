@@ -20,8 +20,11 @@
 #include "Extensions/OverrideManager.hpp"
 #include "Extensions/ShrinkRecall.hpp"
 #include "Extensions/SizeLimitRules.hpp"
+#include "Extensions/StompAssist.hpp"
 #include "Managers/Animation/Utils/CooldownManager.hpp"
+#include "Managers/Damage/Utils/SizeDamageUtils.hpp"
 #include "UI/GTSMenu.hpp"
+#include "Utils/Actor/GTSUtils.hpp"
 
 #include <algorithm>
 
@@ -658,6 +661,84 @@ namespace GTS {
 					);
 				}
 
+				// Audio Override Volume Multipliers
+				{
+					auto& av = Config::Extensions.AudioVolumes;
+					av.fMasterGain   = std::clamp(av.fMasterGain,   0.0f, 3.0f);
+					av.fWalkGain     = std::clamp(av.fWalkGain,     0.0f, 3.0f);
+					av.fStompGain    = std::clamp(av.fStompGain,    0.0f, 3.0f);
+					av.fJumpLandGain = std::clamp(av.fJumpLandGain, 0.0f, 3.0f);
+					av.fLaughGain    = std::clamp(av.fLaughGain,    0.0f, 3.0f);
+					av.fMoanGain     = std::clamp(av.fMoanGain,     0.0f, 3.0f);
+
+					PSString TMasterVol = "对已替换的 Rexzilla 音频整体乘以该音量倍率（0.0x 静音 ~ 3.0x 强推满电平）。\n"
+					                      "注：天际音频引擎单声道上限为 1.0（0 dB），提高倍率会把中小体型偏轻的脚步/踩踏/吼声直接推满到上限；\n"
+					                      "若仍想让巨兽音效更突出，可同时展开下方「主游戏与 GTS 声道混音器」调低背景音乐/环境/NPC 音量。";
+					ImGui::BeginDisabled(!ov.bEnableAudioOverride);
+					ImGuiEx::SliderF("音频覆盖总音量##RexMasterGain", &av.fMasterGain, 0.0f, 3.0f, TMasterVol, "%.2fx");
+					if (ImGui::TreeNode("分类音量微调##RexSubVolTree")) {
+						ImGuiEx::SliderF("行走脚步音量##RexWalkVol",     &av.fWalkGain,     0.0f, 3.0f, "行走/奔跑 Rexzilla 脚步倍率。", "%.2fx");
+						ImGuiEx::SliderF("轻/重踩踏音量##RexStompVol",   &av.fStompGain,    0.0f, 3.0f, "轻踩/重踩 Rexzilla 踩踏倍率。", "%.2fx");
+						ImGuiEx::SliderF("跳跃落地音量##RexJumpVol",     &av.fJumpLandGain, 0.0f, 3.0f, "跳跃落地 Rexzilla 音效倍率。", "%.2fx");
+						ImGuiEx::SliderF("笑声/战吼音量##RexLaughVol",   &av.fLaughGain,    0.0f, 3.0f, "Rexzilla 笑声/战吼倍率（可补偿原版 0.325 默认语音衰减）。", "%.2fx");
+						ImGuiEx::SliderF("成长/吞噬/喘息音量##RexMoanVol", &av.fMoanGain,   0.0f, 3.0f, "Rexzilla 成长/吞噬/喘息倍率。", "%.2fx");
+						ImGui::TreePop();
+					}
+					ImGui::EndDisabled();
+				}
+
+				// Main Game & GTS Channel Mixer (BGSSoundCategory live control)
+				if (ImGui::TreeNode("主游戏与 GTS 声道混音器（可调背景/音乐/NPC 语音等）##GameAudioMixerTree")) {
+					auto& mx = Config::Extensions.GameAudioMixer;
+					const bool mixerReady = Ext::OverrideManager::IsGameAudioMixerReady();
+
+					PSString TMixerEnable = "开启后，实时通过 Skyrim 引擎声道分类（BGSSoundCategory）覆盖主游戏背景音、音乐、NPC 语音及 GTS 声道音量。\n"
+					                        "关闭后立即恢复进入游戏时的原始声道音量，不会永久破坏你的 Skyrim.ini。";
+					if (ImGuiEx::CheckBox("启用声道混音覆盖##MixerEnable", &mx.bEnable, TMixerEnable, !mixerReady)) {
+						Ext::OverrideManager::SyncGameAudioMixer(true);
+					}
+					ImGui::SameLine();
+					if (ImGuiEx::Button("读取当前游戏音量##MixerCapture", "读取此刻游戏内各声道的实际音量到下方滑条。", !mixerReady)) {
+						Ext::OverrideManager::CaptureCurrentGameAudioMixer();
+					}
+					ImGui::SameLine();
+					if (ImGuiEx::Button("恢复原版音量##MixerRestore", "关闭声道混音并立即恢复进入游戏时的原始音量。", !mixerReady)) {
+						Ext::OverrideManager::RestoreOriginalGameAudioMixer();
+					}
+
+					if (!mixerReady) {
+						ImGui::TextColored(ImUtil::Colors::Warning, "声道混音器尚未就绪（等待游戏数据加载）。");
+					} else {
+						bool mixerChanged = false;
+						auto drawPctSlider = [&](const char* a_label, float* a_val, const char* a_tip) {
+							float pct = std::clamp(*a_val, 0.0f, 1.0f) * 100.0f;
+							if (ImGuiEx::SliderF(a_label, &pct, 0.0f, 100.0f, a_tip, "%.0f%%")) {
+								*a_val = std::clamp(pct * 0.01f, 0.0f, 1.0f);
+								mx.bEnable = true;
+								mixerChanged = true;
+							}
+						};
+
+						ImGui::SeparatorText("主游戏声道（Skyrim.esm）");
+						drawPctSlider("背景音乐 (Music)##MxMus",       &mx.fMusic,         "控制主游戏背景音乐（AudioCategoryMUS）。独立于 GTS 音效。");
+						drawPctSlider("环境背景音 (Ambient)##MxAmb",   &mx.fAmbient,       "控制室外风声/鸟叫与室内环境底噪（AMB + AMBr），原版菜单无此滑条。独立于 GTS 音效。");
+						drawPctSlider("NPC / 角色语音 (Voice)##MxVoc", &mx.fVoiceNPC,      "控制 NPC 对话与战斗喊话（AudioCategoryVOCGeneral）。独立于 GTS 音效。");
+						drawPctSlider("主游戏脚步 (Footsteps)##MxFst", &mx.fGameFootsteps, "控制原版玩家与 NPC 脚步声（FST + FSTnpc）。独立于 GTS 巨兽脚步。");
+						drawPctSlider("主游戏音效 (SFX)##MxSfx",       &mx.fGameSFX,       "控制主游戏战斗/环境音效（AudioCategorySFX）。注：GTS 脚步/特效不受此项影响，但 GTS 语音声道受其父级影响。");
+
+						ImGui::SeparatorText("GTS 专属声道（GTS.esp）");
+						drawPctSlider("GTS 脚步声道##MxGtsFst",        &mx.fGTSFootsteps,       "GTS 巨兽行走/踩踏/跳跃主声道（独立于主游戏 SFX）。");
+						drawPctSlider("GTS 脚步碎石/震动##MxGtsFfx",   &mx.fGTSFootstepEffects, "GTS 脚步附加的碎石与地动低鸣声道（独立于主游戏 SFX）。");
+						drawPctSlider("GTS 语音/吼声声道##MxGtsVoc",   &mx.fGTSVoice,           "GTS 笑声/战吼/喘息声道。");
+						drawPctSlider("GTS 特效/碾碎声道##MxGtsFx",    &mx.fGTSEffects,         "GTS 魔法特效与踩碎/冲击声道（独立于主游戏 SFX）。");
+
+						if (mixerChanged) {
+							Ext::OverrideManager::SyncGameAudioMixer(true);
+						}
+					}
+					ImGui::TreePop();
+				}
+
 				const std::string audioTreeLabel = fmt::format(
 					"查看音频覆盖明细（{} / {} 个 SNDR 生效）##AudioDetailTree",
 					snap.TotalActiveSndrs,
@@ -827,11 +908,25 @@ namespace GTS {
 			PSString T9 = "模拟狂怒灾厄：微型灾厄激活时，可对低生命值目标触发处决动画。";
 			PSString T10 = "模拟缩小凝视：微型灾厄激活时，玩家准星凝视敌人会持续缩小目标。";
 			PSString T11 = "模拟缩小凝视：微型灾厄激活时，追随者可对准星附近敌对目标触发凝视缩小。";
+			PSString TPower = "模拟微型灾厄龙吼的段数/强度等级（1.0 ~ 3.0）。\n"
+			                  "- 1.0（一段）：标准微型灾厄强度，不触发 3 段踩爆门槛大幅折减；\n"
+			                  "- > 1.5（如 2.0 二段）：增强踩踏速度、冲刺压制、过量击杀与震动特效；\n"
+			                  "- > 2.0（如 3.0 三段）：全额强化，同时会将踩爆体型差门槛除以 1 + (强度 - 1) * 2.325（3.0 段约除以 5.65）。\n"
+			                  "注：施放真实微型灾厄龙吼期间以真实龙吼段数为准。";
 
 			if (ImGui::CollapsingHeader("微型灾厄模拟", ImUtil::HeaderFlagsDefaultOpen)) {
 				auto& tc = Config::Extensions.PlayerTinyCalamity;
+				tc.fPowerLevel = std::clamp(tc.fPowerLevel, 1.0f, 3.0f);
 				ImGui::SeparatorText("玩家模拟");
 				ImGuiEx::CheckBox("模拟微型灾厄激活", &tc.bActive, T0);
+				ImGuiEx::SliderF("模拟龙吼强度##PlayerCalamityPower", &tc.fPowerLevel, 1.0f, 3.0f, TPower, "%.1f 段", !tc.bActive);
+				ImGui::BeginDisabled(!tc.bActive);
+				if (ImGuiEx::Button("1段 (1.0)##PlayerCalamityP1")) { tc.fPowerLevel = 1.0f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("2段 (2.0)##PlayerCalamityP2")) { tc.fPowerLevel = 2.0f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("3段 (3.0)##PlayerCalamityP3")) { tc.fPowerLevel = 3.0f; }
+				ImGui::EndDisabled();
 				ImGuiEx::CheckBox("冲刺碰撞", &tc.bSprintBoost, T1, !tc.bActive);
 				ImGui::SameLine();
 				ImGuiEx::CheckBox("动作强化", &tc.bActionBoost, T2, !tc.bActive);
@@ -891,8 +986,25 @@ namespace GTS {
 					}
 
 					if (auto followerData = Persistent::GetActorData(selectedFollower)) {
+						followerData->fTinyCalamitySimulationPowerLevel = std::clamp(followerData->fTinyCalamitySimulationPowerLevel, 1.0f, 3.0f);
 						ImGui::PushID(selectedFollower);
 						ImGuiEx::CheckBox("模拟微型灾厄激活", &followerData->bTinyCalamitySimulationActive, T0);
+						ImGuiEx::SliderF(
+							"模拟龙吼强度##FollowerCalamityPower",
+							&followerData->fTinyCalamitySimulationPowerLevel,
+							1.0f,
+							3.0f,
+							TPower,
+							"%.1f 段",
+							!followerData->bTinyCalamitySimulationActive
+						);
+						ImGui::BeginDisabled(!followerData->bTinyCalamitySimulationActive);
+						if (ImGuiEx::Button("1段 (1.0)##FollowerCalamityP1")) { followerData->fTinyCalamitySimulationPowerLevel = 1.0f; }
+						ImGui::SameLine();
+						if (ImGuiEx::Button("2段 (2.0)##FollowerCalamityP2")) { followerData->fTinyCalamitySimulationPowerLevel = 2.0f; }
+						ImGui::SameLine();
+						if (ImGuiEx::Button("3段 (3.0)##FollowerCalamityP3")) { followerData->fTinyCalamitySimulationPowerLevel = 3.0f; }
+						ImGui::EndDisabled();
 						ImGuiEx::CheckBox("冲刺碰撞", &followerData->bTinyCalamitySimulationSprintBoost, T1, !followerData->bTinyCalamitySimulationActive);
 						ImGui::SameLine();
 						ImGuiEx::CheckBox("动作强化", &followerData->bTinyCalamitySimulationActionBoost, T2, !followerData->bTinyCalamitySimulationActive);
@@ -918,6 +1030,7 @@ namespace GTS {
 							followerData->bTinyCalamitySimulationSizeSteal = false;
 							followerData->bTinyCalamitySimulationRage = false;
 							followerData->bTinyCalamitySimulationShrinkingGaze = false;
+							followerData->fTinyCalamitySimulationPowerLevel = 1.0f;
 						}
 						ImGui::PopID();
 					}
@@ -1014,8 +1127,15 @@ namespace GTS {
 				ImGuiEx::CheckBox("允许多目标", &sa.bMultiTarget, T4, !sa.bEnable);
 				ImGuiEx::SliderU8("最大目标数量", &sa.iMaxTargets, 1, 8, T5, "%d", !sa.bEnable || !sa.bMultiTarget);
 				ImGuiEx::SliderF("预吸附持续时间", &sa.fDuration, 0.2f, 2.0f, T6, "%.1f 秒", !assistOrAI);
-				ImGuiEx::SliderF("目标搜索半径", &sa.fSearchRadius, 8.0f, 120.0f, T7, "%.1f", !assistOrAI);
+				ImGuiEx::SliderF("目标搜索半径", &sa.fSearchRadius, 8.0f, 250.0f, T7, "%.1f", !assistOrAI);
 				ImGuiEx::SliderF("目标体型阈值", &sa.fSizeThreshold, 1.5f, 20.0f, T8, "%.1fx", !assistOrAI);
+				if (Actor* player = PlayerCharacter::GetSingleton()) {
+					ImGui::TextDisabled(
+						"当前实际吸附距离：%.1f（当前体型 %.2fx；若要召回后立刻吸到脚下，请让此距离 >= 召回「距玩家距离」）",
+						Ext::GetStompAssistSearchDistance(player),
+						get_visual_scale(player)
+					);
+				}
 
 				ImGui::Spacing();
 			}
@@ -1050,6 +1170,54 @@ namespace GTS {
 					"最大生命 %.0f%%",
 					!fl.bEnable
 				);
+
+				ImGui::Spacing();
+			}
+		}
+
+		ImUtil_Unique
+		{
+			PSString TEnable = "启用后，用下方「基础踩爆体型差」替换原版固定的 Action_Crush = 10.0x 踩爆门槛，\n"
+			                   "同时作用于踩爆判定、头顶可踩爆图标、处决几率与 AI 鞭尸判断。\n"
+			                   "关闭后完全恢复原版默认规则。";
+			PSString TBase = "目标生命值归零后，触发直接踩爆所需的基础体型差倍率（原版默认 10.0x）。\n"
+			                 "调大更不容易踩碎，调小更容易直接踩爆。";
+			PSString TCalamity = "原版机制：当微型灾厄龙吼强度 > 2.0（例如 3 段龙吼）时，\n"
+			                     "会把踩爆门槛除以 1 + (强度 - 1) * 2.325（3 段约除以 5.65，10x 会降到 ~1.77x）。\n"
+			                     "取消勾选后，即使开了 3 段微型灾厄也不会自动压低你设定的踩爆门槛。";
+
+			auto& ct = Config::Extensions.CrushThreshold;
+			ct.fBaseSizeDiff = std::clamp(ct.fBaseSizeDiff, 0.5f, 100.0f);
+
+			if (ImGui::CollapsingHeader("自定义踩爆门槛", ImUtil::HeaderFlagsDefaultOpen)) {
+				ImGuiEx::CheckBox("启用自定义踩爆门槛##CrushThreshEnable", &ct.bEnable, TEnable);
+				ImGuiEx::SliderF("基础踩爆体型差##CrushThreshBase", &ct.fBaseSizeDiff, 0.5f, 100.0f, TBase, "%.2fx", !ct.bEnable);
+
+				ImGui::BeginDisabled(!ct.bEnable);
+				if (ImGuiEx::Button("1.5x##CrushP15")) { ct.fBaseSizeDiff = 1.5f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("3x##CrushP3")) { ct.fBaseSizeDiff = 3.0f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("5x##CrushP5")) { ct.fBaseSizeDiff = 5.0f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("10x(原版)##CrushP10")) { ct.fBaseSizeDiff = 10.0f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("20x##CrushP20")) { ct.fBaseSizeDiff = 20.0f; }
+				ImGui::SameLine();
+				if (ImGuiEx::Button("50x##CrushP50")) { ct.fBaseSizeDiff = 50.0f; }
+				ImGui::EndDisabled();
+
+				ImGuiEx::CheckBox("允许 3 段微型灾厄继续降低门槛##CrushThreshCalamity", &ct.bApplyCalamityReduction, TCalamity, !ct.bEnable);
+
+				if (Actor* player = PlayerCharacter::GetSingleton()) {
+					ImGui::TextDisabled(
+						"当前生效门槛（玩家灾厄强度 %.1f）：轻/重踩 %.2fx | 行走 %.2fx | 践踏前段 %.2fx",
+						GetCalamityPowerLevel(player),
+						GetEffectiveCrushThreshold(player, 1.0f),
+						GetEffectiveCrushThreshold(player, 1.1f),
+						GetEffectiveCrushThreshold(player, 1.4f)
+					);
+				}
 
 				ImGui::Spacing();
 			}
@@ -1093,7 +1261,7 @@ namespace GTS {
 			}
 
 			sr.fSearchRadius = std::clamp(sr.fSearchRadius, 250.0f, 20000.0f);
-			sr.fPlayerDistance = std::clamp(sr.fPlayerDistance, 60.0f, 2000.0f);
+			sr.fPlayerDistance = std::clamp(sr.fPlayerDistance, 25.0f, 2000.0f);
 			sr.fActorSpacing = std::clamp(sr.fActorSpacing, 40.0f, 1000.0f);
 			sr.fPauseDuration = std::clamp(sr.fPauseDuration, 0.0f, 10.0f);
 			sr.fAutoInterval = std::clamp(sr.fAutoInterval, 1.0f, 600.0f);
@@ -1119,7 +1287,7 @@ namespace GTS {
 				ImGuiEx::Tooltip(GetRecallFilterModeTooltip(filterMode));
 
 				ImGuiEx::SliderF("搜索范围", &sr.fSearchRadius, 250.0f, 20000.0f, T0, "%.0f");
-				ImGuiEx::SliderF("距玩家距离", &sr.fPlayerDistance, 60.0f, 2000.0f, T4, "%.0f");
+				ImGuiEx::SliderF("距玩家距离", &sr.fPlayerDistance, 25.0f, 2000.0f, T4, "%.0f");
 				ImGuiEx::SliderF("目标间距", &sr.fActorSpacing, 40.0f, 1000.0f, T5, "%.0f");
 
 				if (ImGui::BeginCombo("落点模式", GetRecallPlacementLabel(placementMode))) {

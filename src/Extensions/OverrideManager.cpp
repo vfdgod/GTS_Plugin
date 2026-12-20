@@ -47,6 +47,34 @@ namespace {
 	std::atomic<bool> g_femaleUnlockActive{ true };
 	std::atomic<bool> g_rexzillaStompActive{ false };
 	std::atomic<bool> g_rexzillaJumpLandActive{ false };
+	std::array<std::atomic<bool>, static_cast<size_t>(AudioGroupKind::kTotal)> g_groupRexActive{};
+	std::atomic<bool> g_descriptorMapReady{ false };
+	absl::flat_hash_map<const RE::BSISoundDescriptor*, AudioGroupKind> g_descriptorGroupMap;
+
+	struct MixerCategorySlot {
+		RE::BGSSoundCategory* Category = nullptr;
+		float OriginalVolume = 1.0f;
+	};
+
+	struct GameAudioMixerHandles {
+		MixerCategorySlot Music;
+		MixerCategorySlot Ambient;
+		MixerCategorySlot AmbientRoom;
+		MixerCategorySlot VoiceNPC;
+		MixerCategorySlot GameSFX;
+		MixerCategorySlot GameFootsteps;
+		MixerCategorySlot GameFootstepsNPC;
+		MixerCategorySlot GTSFootsteps;
+		MixerCategorySlot GTSFootstepEffects;
+		MixerCategorySlot GTSVoice;
+		MixerCategorySlot GTSEffects;
+		MixerCategorySlot GTSGoreImpacts;
+		bool Initialized = false;
+	};
+
+	GameAudioMixerHandles g_mixerHandles;
+	std::atomic<bool> g_mixerReady{ false };
+	bool g_mixerWasApplied = false;
 
 	bool g_oarApiConnected = false;
 	std::string g_oarStatusText = "等待 SKSE kPostLoad 初始化";
@@ -476,6 +504,7 @@ namespace {
 		size_t totalActive = 0;
 		size_t totalReady = 0;
 
+		std::array<size_t, static_cast<size_t>(AudioGroupKind::kTotal)> activeByGroup{};
 		for (auto& entry : g_managedSndrs) {
 			if (!entry.Def || entry.OriginalIDs.empty()) {
 				continue;
@@ -509,6 +538,7 @@ namespace {
 
 			if (entry.CurrentlyRex) {
 				++totalActive;
+				++activeByGroup[static_cast<size_t>(entry.Group)];
 				if (entry.Group == AudioGroupKind::kStomp) {
 					++stompActive;
 				} else if (entry.Group == AudioGroupKind::kJumpLand) {
@@ -517,6 +547,9 @@ namespace {
 			}
 		}
 
+		for (size_t i = 0; i < g_groupRexActive.size(); ++i) {
+			g_groupRexActive[i].store(activeByGroup[i] > 0, std::memory_order_relaxed);
+		}
 		g_rexzillaStompActive.store(stompActive > 0, std::memory_order_relaxed);
 		g_rexzillaJumpLandActive.store(jumpActive > 0, std::memory_order_relaxed);
 
@@ -528,6 +561,85 @@ namespace {
 			} else {
 				g_audioStatusText = fmt::format("实时热替换生效中（{} / {} 个 SNDR）", totalActive, totalReady);
 			}
+		}
+	}
+
+	void InitMixerSlot(MixerCategorySlot& a_slot, RE::TESDataHandler* a_dh, RE::FormID a_id, const char* a_mod) {
+		if (!a_dh) {
+			return;
+		}
+		if (auto* cat = a_dh->LookupForm<RE::BGSSoundCategory>(a_id, a_mod)) {
+			a_slot.Category = cat;
+			a_slot.OriginalVolume = std::clamp(cat->GetCategoryVolume(), 0.0f, 1.0f);
+		}
+	}
+
+	void ApplyMixerSlot(const MixerCategorySlot& a_slot, float a_vol) {
+		if (a_slot.Category) {
+			a_slot.Category->SetCategoryVolume(std::clamp(a_vol, 0.0f, 1.0f));
+		}
+	}
+
+	void InitGameAudioMixerLocked(RE::TESDataHandler* a_dh) {
+		g_mixerHandles = {};
+		if (!a_dh) {
+			g_mixerReady.store(false, std::memory_order_relaxed);
+			return;
+		}
+
+		InitMixerSlot(g_mixerHandles.Music,              a_dh, 0x00071E64, "Skyrim.esm");
+		InitMixerSlot(g_mixerHandles.Ambient,            a_dh, 0x0007F80B, "Skyrim.esm");
+		InitMixerSlot(g_mixerHandles.AmbientRoom,        a_dh, 0x00071E63, "Skyrim.esm");
+		InitMixerSlot(g_mixerHandles.VoiceNPC,           a_dh, 0x000876BD, "Skyrim.esm");
+		InitMixerSlot(g_mixerHandles.GameSFX,            a_dh, 0x000172A1, "Skyrim.esm");
+		InitMixerSlot(g_mixerHandles.GameFootsteps,      a_dh, 0x000F5FFC, "Skyrim.esm");
+		InitMixerSlot(g_mixerHandles.GameFootstepsNPC,   a_dh, 0x00000F72, "Skyrim.esm");
+
+		InitMixerSlot(g_mixerHandles.GTSFootsteps,       a_dh, 0x7913DB, "GTS.esp");
+		InitMixerSlot(g_mixerHandles.GTSFootstepEffects, a_dh, 0x7964DE, "GTS.esp");
+		InitMixerSlot(g_mixerHandles.GTSVoice,           a_dh, 0x7913DA, "GTS.esp");
+		InitMixerSlot(g_mixerHandles.GTSEffects,         a_dh, 0x7913DC, "GTS.esp");
+		InitMixerSlot(g_mixerHandles.GTSGoreImpacts,     a_dh, 0x7964DD, "GTS.esp");
+
+		g_mixerHandles.Initialized = (g_mixerHandles.Music.Category != nullptr) ||
+			(g_mixerHandles.GameSFX.Category != nullptr) ||
+			(g_mixerHandles.GTSFootsteps.Category != nullptr);
+		g_mixerReady.store(g_mixerHandles.Initialized, std::memory_order_relaxed);
+	}
+
+	void ApplyGameAudioMixerNowLocked() {
+		if (!g_mixerHandles.Initialized) {
+			return;
+		}
+		const auto& m = GTS::Config::Extensions.GameAudioMixer;
+		if (m.bEnable) {
+			ApplyMixerSlot(g_mixerHandles.Music,              m.fMusic);
+			ApplyMixerSlot(g_mixerHandles.Ambient,            m.fAmbient);
+			ApplyMixerSlot(g_mixerHandles.AmbientRoom,        m.fAmbient);
+			ApplyMixerSlot(g_mixerHandles.VoiceNPC,           m.fVoiceNPC);
+			ApplyMixerSlot(g_mixerHandles.GameSFX,            m.fGameSFX);
+			ApplyMixerSlot(g_mixerHandles.GameFootsteps,      m.fGameFootsteps);
+			ApplyMixerSlot(g_mixerHandles.GameFootstepsNPC,   m.fGameFootsteps);
+			ApplyMixerSlot(g_mixerHandles.GTSFootsteps,       m.fGTSFootsteps);
+			ApplyMixerSlot(g_mixerHandles.GTSFootstepEffects, m.fGTSFootstepEffects);
+			ApplyMixerSlot(g_mixerHandles.GTSVoice,           m.fGTSVoice);
+			ApplyMixerSlot(g_mixerHandles.GTSEffects,         m.fGTSEffects);
+			ApplyMixerSlot(g_mixerHandles.GTSGoreImpacts,     m.fGTSEffects);
+			g_mixerWasApplied = true;
+		} else if (g_mixerWasApplied) {
+			ApplyMixerSlot(g_mixerHandles.Music,              g_mixerHandles.Music.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.Ambient,            g_mixerHandles.Ambient.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.AmbientRoom,        g_mixerHandles.AmbientRoom.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.VoiceNPC,           g_mixerHandles.VoiceNPC.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GameSFX,            g_mixerHandles.GameSFX.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GameFootsteps,      g_mixerHandles.GameFootsteps.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GameFootstepsNPC,   g_mixerHandles.GameFootstepsNPC.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GTSFootsteps,       g_mixerHandles.GTSFootsteps.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GTSFootstepEffects, g_mixerHandles.GTSFootstepEffects.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GTSVoice,           g_mixerHandles.GTSVoice.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GTSEffects,         g_mixerHandles.GTSEffects.OriginalVolume);
+			ApplyMixerSlot(g_mixerHandles.GTSGoreImpacts,     g_mixerHandles.GTSGoreImpacts.OriginalVolume);
+			g_mixerWasApplied = false;
 		}
 	}
 
@@ -604,6 +716,8 @@ namespace GTS::Ext::OverrideManager {
 		ScanOarSubmodsLocked();
 
 		g_managedSndrs.clear();
+		g_descriptorMapReady.store(false, std::memory_order_release);
+		g_descriptorGroupMap.clear();
 		auto* dh = RE::TESDataHandler::GetSingleton();
 		if (dh) {
 			g_managedSndrs.reserve(std::size(kManagedSndrs));
@@ -623,9 +737,13 @@ namespace GTS::Ext::OverrideManager {
 				for (const auto& sf : def->soundFiles) {
 					entry.OriginalIDs.push_back(sf);
 				}
+				g_descriptorGroupMap.emplace(static_cast<const RE::BSISoundDescriptor*>(def), spec.Group);
+				g_descriptorGroupMap.emplace(static_cast<const RE::BSISoundDescriptor*>(form), spec.Group);
 				g_managedSndrs.push_back(std::move(entry));
 			}
+			InitGameAudioMixerLocked(dh);
 		}
+		g_descriptorMapReady.store(true, std::memory_order_release);
 
 		VerifyAudioPathPrefixLocked();
 		ScanRexzillaAudioForEntriesLocked();
@@ -634,6 +752,7 @@ namespace GTS::Ext::OverrideManager {
 		g_animOverrideActive.store(ov.bEnableAnimationOverride, std::memory_order_relaxed);
 		g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 		ApplyAudioOverridesNowLocked();
+		ApplyGameAudioMixerNowLocked();
 
 		logger::info(
 			"[OverrideManager] DataLoaded: OAR submods={} ({} hkx), managed SNDRs={}, pathVerified={}, stompRex={}, jumpRex={}",
@@ -657,6 +776,7 @@ namespace GTS::Ext::OverrideManager {
 					std::scoped_lock lock(g_stateMutex);
 					if (g_dataLoaded) {
 						ApplyAudioOverridesNowLocked();
+						ApplyGameAudioMixerNowLocked();
 					}
 				});
 				return;
@@ -666,7 +786,70 @@ namespace GTS::Ext::OverrideManager {
 		std::scoped_lock lock(g_stateMutex);
 		if (g_dataLoaded) {
 			ApplyAudioOverridesNowLocked();
+			ApplyGameAudioMixerNowLocked();
 		}
+	}
+
+	void SyncGameAudioMixer(bool a_queueToMainThread) {
+		if (a_queueToMainThread) {
+			if (auto* tasks = SKSE::GetTaskInterface()) {
+				tasks->AddTask([]() {
+					std::scoped_lock lock(g_stateMutex);
+					if (g_dataLoaded) {
+						ApplyGameAudioMixerNowLocked();
+					}
+				});
+				return;
+			}
+		}
+
+		std::scoped_lock lock(g_stateMutex);
+		if (g_dataLoaded) {
+			ApplyGameAudioMixerNowLocked();
+		}
+	}
+
+	void CaptureCurrentGameAudioMixer() {
+		std::scoped_lock lock(g_stateMutex);
+		if (!g_mixerHandles.Initialized) {
+			return;
+		}
+		auto& m = Config::Extensions.GameAudioMixer;
+		if (g_mixerHandles.Music.Category)              m.fMusic              = std::clamp(g_mixerHandles.Music.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.Ambient.Category)            m.fAmbient            = std::clamp(g_mixerHandles.Ambient.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.VoiceNPC.Category)           m.fVoiceNPC           = std::clamp(g_mixerHandles.VoiceNPC.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.GameSFX.Category)            m.fGameSFX            = std::clamp(g_mixerHandles.GameSFX.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.GameFootsteps.Category)      m.fGameFootsteps      = std::clamp(g_mixerHandles.GameFootsteps.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.GTSFootsteps.Category)       m.fGTSFootsteps       = std::clamp(g_mixerHandles.GTSFootsteps.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.GTSFootstepEffects.Category) m.fGTSFootstepEffects = std::clamp(g_mixerHandles.GTSFootstepEffects.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.GTSVoice.Category)           m.fGTSVoice           = std::clamp(g_mixerHandles.GTSVoice.Category->GetCategoryVolume(), 0.0f, 1.0f);
+		if (g_mixerHandles.GTSEffects.Category)         m.fGTSEffects         = std::clamp(g_mixerHandles.GTSEffects.Category->GetCategoryVolume(), 0.0f, 1.0f);
+	}
+
+	void RestoreOriginalGameAudioMixer() {
+		{
+			std::scoped_lock lock(g_stateMutex);
+			if (!g_mixerHandles.Initialized) {
+				return;
+			}
+			auto& m = Config::Extensions.GameAudioMixer;
+			m.bEnable             = false;
+			m.fMusic              = g_mixerHandles.Music.OriginalVolume;
+			m.fAmbient            = g_mixerHandles.Ambient.OriginalVolume;
+			m.fVoiceNPC           = g_mixerHandles.VoiceNPC.OriginalVolume;
+			m.fGameSFX            = g_mixerHandles.GameSFX.OriginalVolume;
+			m.fGameFootsteps      = g_mixerHandles.GameFootsteps.OriginalVolume;
+			m.fGTSFootsteps       = g_mixerHandles.GTSFootsteps.OriginalVolume;
+			m.fGTSFootstepEffects = g_mixerHandles.GTSFootstepEffects.OriginalVolume;
+			m.fGTSVoice           = g_mixerHandles.GTSVoice.OriginalVolume;
+			m.fGTSEffects         = g_mixerHandles.GTSEffects.OriginalVolume;
+			g_mixerWasApplied     = true;
+		}
+		SyncGameAudioMixer(true);
+	}
+
+	bool IsGameAudioMixerReady() noexcept {
+		return g_mixerReady.load(std::memory_order_relaxed);
 	}
 
 	void SetFemaleUnlockFromGeneral(bool a_enableMales) {
@@ -720,6 +903,32 @@ namespace GTS::Ext::OverrideManager {
 
 	bool IsRexzillaJumpLandActive() noexcept {
 		return g_rexzillaJumpLandActive.load(std::memory_order_relaxed);
+	}
+
+	float GetDescriptorVolumeMultiplier(const RE::BSISoundDescriptor* a_desc) noexcept {
+		if (!a_desc || !g_descriptorMapReady.load(std::memory_order_acquire)) {
+			return 1.0f;
+		}
+		const auto it = g_descriptorGroupMap.find(a_desc);
+		if (it == g_descriptorGroupMap.end()) {
+			return 1.0f;
+		}
+		const size_t gi = static_cast<size_t>(it->second);
+		if (gi >= g_groupRexActive.size() || !g_groupRexActive[gi].load(std::memory_order_relaxed)) {
+			return 1.0f;
+		}
+
+		const auto& vol = Config::Extensions.AudioVolumes;
+		float groupGain = 1.0f;
+		switch (it->second) {
+			case AudioGroupKind::kWalk:     groupGain = vol.fWalkGain;     break;
+			case AudioGroupKind::kStomp:    groupGain = vol.fStompGain;    break;
+			case AudioGroupKind::kJumpLand: groupGain = vol.fJumpLandGain; break;
+			case AudioGroupKind::kLaugh:    groupGain = vol.fLaughGain;    break;
+			case AudioGroupKind::kMoan:     groupGain = vol.fMoanGain;     break;
+			default: break;
+		}
+		return std::clamp(vol.fMasterGain, 0.0f, 3.0f) * std::clamp(groupGain, 0.0f, 3.0f);
 	}
 
 	OverrideSnapshot GetSnapshot() {

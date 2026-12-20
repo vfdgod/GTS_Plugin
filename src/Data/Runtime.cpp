@@ -1,6 +1,7 @@
 #include "Data/Runtime.hpp"
 
 #include "Config/Config.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 namespace {
 	// Pool from nodes, used for attaching sounds to them, else it won't work properly
@@ -92,12 +93,17 @@ namespace {
 			return;
 		}
 
+		const float volMult = GTS::Ext::OverrideManager::GetDescriptorVolumeMultiplier(a_soundDescriptor);
+		if (volMult <= 0.001f) {
+			return;
+		}
+
 		RE::BSSoundHandle soundHandle;
 		if (audioManager->BuildSoundDataFromDescriptor(soundHandle, a_soundDescriptor)) {
 			RE::ObjectRefHandle ref = a_ref->CreateRefHandle();
 			if (RE::TESObjectREFR* refget = ref.get().get()) {
 
-				soundHandle.SetVolume(a_volume);
+				soundHandle.SetVolume(std::clamp(a_volume * volMult, 0.0f, 1.0f));
 				audioManager->SetSoundHandleFrequency(soundHandle.soundID, a_frequency);
 
 				if (RE::NiAVObject* current_3d = refget->GetCurrent3D()) {
@@ -1069,10 +1075,15 @@ namespace GTS {
 			return;
 		}
 
+		const float volMult = GTS::Ext::OverrideManager::GetDescriptorVolumeMultiplier(a_soundDescriptor);
+		if (volMult <= 0.001f) {
+			return;
+		}
+
 		RE::BSSoundHandle soundHandle;
 		if (audioManager->BuildSoundDataFromDescriptor(soundHandle, a_soundDescriptor)) {
 			float falloff = GTS::Sound_GetFallOff(a_node, a_falloff);
-			soundHandle.SetVolume(a_volume * falloff);
+			soundHandle.SetVolume(std::clamp(a_volume * falloff * volMult, 0.0f, 1.0f));
 
 			audioManager->SetSoundHandleFrequency(soundHandle.soundID, a_frequency);
 
@@ -1103,9 +1114,14 @@ namespace GTS {
 			return;
 		}
 
+		const float volMult = GTS::Ext::OverrideManager::GetDescriptorVolumeMultiplier(a_soundDescriptor);
+		if (volMult <= 0.001f) {
+			return;
+		}
+
 		RE::BSSoundHandle soundHandle;
 		if (audioManager->BuildSoundDataFromDescriptor(soundHandle, a_soundDescriptor)) {
-			soundHandle.SetVolume(a_volume);
+			soundHandle.SetVolume(std::clamp(a_volume * volMult, 0.0f, 1.0f));
 
 			audioManager->SetSoundHandleFrequency(soundHandle.soundID, a_frequency);
 
@@ -1130,6 +1146,11 @@ namespace GTS {
 			return;
 		}
 
+		const float volMult = GTS::Ext::OverrideManager::GetDescriptorVolumeMultiplier(a_soundDescriptor);
+		if (volMult <= 0.001f) {
+			return;
+		}
+
 		RE::BSSoundHandle soundHandle;
 		if (audioManager->BuildSoundDataFromDescriptor(soundHandle, a_soundDescriptor)) {
 			soundHandle.SetPosition(a_pos);
@@ -1137,7 +1158,7 @@ namespace GTS {
 			if (node) {
 				soundHandle.SetObjectToFollow(node);
 			}
-			soundHandle.SetVolume(a_volume);
+			soundHandle.SetVolume(std::clamp(a_volume * volMult, 0.0f, 1.0f));
 			audioManager->SetSoundHandleFrequency(soundHandle.soundID, a_frequency);
 			soundHandle.Play();
 			return;

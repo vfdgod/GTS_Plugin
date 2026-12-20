@@ -395,6 +395,9 @@ namespace GTS {
 					}
 				}
 
+				const float overrideVolMult = Ext::OverrideManager::GetDescriptorVolumeMultiplier(sound_descriptor);
+				intensity = std::clamp(intensity * overrideVolMult, 0.0f, 1.0f);
+
 				if (intensity > 0.05f) {
 
 					//log::info("  - Playing {} with volume: {}, falloff: {}, intensity: {}", tag, volume, falloff, intensity);

@@ -11,20 +11,35 @@
 
 namespace GTS {
 
+	bool HasRealTinyCalamity(Actor* giant) {
+		if (!giant) {
+			return false;
+		}
+		if (auto TranData = Transient::GetActorData(giant)) {
+			if (TranData->TinyCalamityActive) {
+				return true;
+			}
+		}
+		return IsHumanoid(giant) ? Runtime::HasMagicEffect(giant, Runtime::MGEF.GTSEffectTinyCalamity) : false;
+	}
+
+	float GetSimulatedTinyCalamityPowerLevel(Actor* giant) {
+		if (!giant) {
+			return 1.0f;
+		}
+		if (giant->IsPlayerRef()) {
+			return std::clamp(Config::Extensions.PlayerTinyCalamity.fPowerLevel, 1.0f, 3.0f);
+		}
+		if (IsTeammate(giant)) {
+			if (const auto data = Persistent::GetActorData(giant)) {
+				return std::clamp(data->fTinyCalamitySimulationPowerLevel, 1.0f, 3.0f);
+			}
+		}
+		return 1.0f;
+	}
+
 	namespace {
 		using FollowerSimulationToggle = bool PersistentActorData::*;
-
-		bool HasRealTinyCalamity(Actor* giant) {
-			if (!giant) {
-				return false;
-			}
-			if (auto TranData = Transient::GetActorData(giant)) {
-				if (TranData->TinyCalamityActive) {
-					return true;
-				}
-			}
-			return IsHumanoid(giant) ? Runtime::HasMagicEffect(giant, Runtime::MGEF.GTSEffectTinyCalamity) : false;
-		}
 
 		bool IsSimulationToggleEnabled(Actor* giant, bool playerToggle, FollowerSimulationToggle followerToggle) {
 			if (!giant) {

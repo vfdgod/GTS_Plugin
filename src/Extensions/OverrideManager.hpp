@@ -50,10 +50,16 @@ namespace GTS::Ext::OverrideManager {
 	void SetFemaleUnlockFromGeneral(bool a_enableMales);
 	void RescanDiskAssets();
 
+	void SyncGameAudioMixer(bool a_queueToMainThread = true);
+	void CaptureCurrentGameAudioMixer();
+	void RestoreOriginalGameAudioMixer();
+	[[nodiscard]] bool IsGameAudioMixerReady() noexcept;
+
 	[[nodiscard]] bool IsAnimationOverrideActive() noexcept;
 	[[nodiscard]] bool IsFemaleUnlockActive() noexcept;
 	[[nodiscard]] bool IsRexzillaStompActive() noexcept;
 	[[nodiscard]] bool IsRexzillaJumpLandActive() noexcept;
+	[[nodiscard]] float GetDescriptorVolumeMultiplier(const RE::BSISoundDescriptor* a_desc) noexcept;
 
 	[[nodiscard]] OverrideSnapshot GetSnapshot();
 

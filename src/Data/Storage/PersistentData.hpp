@@ -43,6 +43,7 @@ namespace GTS {
 		bool bTinyCalamitySimulationSizeSteal = false;
 		bool bTinyCalamitySimulationRage = false;
 		bool bTinyCalamitySimulationShrinkingGaze = false;
+		float fTinyCalamitySimulationPowerLevel = 1.0f;
 
 		//Voice
 		bool bUseSLVoice = false;

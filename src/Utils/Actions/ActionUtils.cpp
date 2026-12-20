@@ -1,5 +1,7 @@
 #include "Utils/Actions/ActionUtils.hpp"
 
+#include "Managers/Damage/Utils/SizeDamageUtils.hpp"
+
 #include "Managers/Animation/Grab.hpp"
 #include "Managers/Animation/HugShrink.hpp"
 #include "Managers/Animation/Utils/AnimationUtils.hpp"
@@ -222,7 +224,7 @@ namespace GTS {
 											SpawnParticle(otherActor, 3.00f, "GTS/UI/Icon_Essential.nif", NiMatrix3(), Position, iconScale, 7, node);
 											// Spawn Essential icon
 										}
-										else if (!AnimationVars::General::IsGTSBusy(giant) && difference >= Action_Crush) {
+										else if (!AnimationVars::General::IsGTSBusy(giant) && difference >= GetEffectiveCrushThreshold(giant, 1.0f)) {
 											if (CanDoActionBasedOnQuestProgress(giant, QuestAnimationType::kVore)) {
 												SpawnParticle(otherActor, 3.00f, "GTS/UI/Icon_Crush_All.nif", NiMatrix3(), Position, iconScale, 7, node);
 												// Spawn 'can be crushed and any action can be done'

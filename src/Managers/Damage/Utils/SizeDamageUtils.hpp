@@ -10,6 +10,8 @@ namespace GTS {
 	bool DamageAllowed(Actor* giant, Actor* tiny, DamageSource Cause);
 	bool ApplyHighHeelBonus(Actor* giant, DamageSource cause);
 	float HighHeels_PerkDamage(Actor* giant, DamageSource Cause);
+	float GetBaseCrushThreshold();
+	float GetEffectiveCrushThreshold(Actor* giant, float actionMultiplier = 1.0f);
 	void CrushCheck(Actor* giant, Actor* tiny, float size_difference, float crush_threshold, DamageSource Cause);
 	float CalculateSizeDamage(Actor* giant, Actor* tiny, DamageSource Cause, float damage);
 	float BalanceSizeDamage(float sizeDifference);

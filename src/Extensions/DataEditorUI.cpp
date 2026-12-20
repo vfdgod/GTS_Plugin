@@ -4,6 +4,7 @@
 #include "Config/Config.hpp"
 #include "Data/Persistent.hpp"
 #include "Data/Runtime.hpp"
+#include "Data/Transient.hpp"
 #include "Managers/Animation/Utils/CooldownManager.hpp"
 #include "Scale/Scale.hpp"
 #include "Systems/Events/EventDispatcher.hpp"
@@ -16,6 +17,10 @@
 #include "UI/GTSMenu.hpp"
 #include "Utils/Actor/AV.hpp"
 #include "Utils/Actor/ActorBools.hpp"
+#include "Utils/Actor/GTSUtils.hpp"
+
+#include <functional>
+#include <unordered_map>
 
 namespace GTS::Ext {
 
@@ -63,6 +68,100 @@ namespace GTS::Ext {
                 }
             }
         }
+
+        void QueueActorTask(Actor* a_actor, std::function<void(Actor*)> a_fn) {
+            if (!a_actor) {
+                return;
+            }
+            const ActorHandle handle = a_actor->CreateRefHandle();
+            if (!handle) {
+                return;
+            }
+            if (auto* tasks = SKSE::GetTaskInterface()) {
+                tasks->AddTask([handle, fn = std::move(a_fn)]() {
+                    if (auto ref = handle.get()) {
+                        if (Actor* actor = ref.get()) {
+                            fn(actor);
+                        }
+                    }
+                });
+            } else {
+                a_fn(a_actor);
+            }
+        }
+
+        float GetRawBaseAV(Actor* a_actor, ActorValue a_av) {
+            if (!a_actor) {
+                return 0.0f;
+            }
+            ActorValueOwner* avOwner = a_actor->AsActorValueOwner();
+            if (!avOwner) {
+                return 0.0f;
+            }
+            float baseVal = avOwner->GetBaseActorValue(a_av);
+            // AttributeManager::AlterGetBaseAv adds GTS stolen attributes to player's Health/Magicka/Stamina base AV.
+            if (a_actor->IsPlayerRef() &&
+                (a_av == ActorValue::kHealth || a_av == ActorValue::kMagicka || a_av == ActorValue::kStamina)) {
+                baseVal -= GetStolenAttributes_Values(a_actor, a_av);
+            }
+            return baseVal;
+        }
+
+        void QueueSetRawBaseAV(Actor* a_actor, ActorValue a_av, float a_desiredRawBase) {
+            QueueActorTask(a_actor, [a_av, a_desiredRawBase](Actor* actor) {
+                ActorValueOwner* avOwner = actor->AsActorValueOwner();
+                if (!avOwner) {
+                    return;
+                }
+                float valueToWrite = a_desiredRawBase;
+                // AttributeManager::AlterSetBaseAv subtracts transient->HealthBoost for kHealth (only),
+                // so add HealthBoost back here so the underlying vanilla base becomes a_desiredRawBase exactly.
+                if (a_av == ActorValue::kHealth && actor->IsPlayerRef()) {
+                    (void)avOwner->GetBaseActorValue(ActorValue::kHealth);
+                    if (auto* transient = Transient::GetActorData(actor)) {
+                        valueToWrite += transient->HealthBoost;
+                    }
+                }
+                avOwner->SetBaseActorValue(a_av, valueToWrite);
+
+                // Changing kSpeedMult in Skyrim requires a carry-weight touch to refresh cached movement speed immediately.
+                if (a_av == ActorValue::kSpeedMult) {
+                    ModAV(actor, ActorValue::kCarryWeight, 0.01f);
+                    ModAV(actor, ActorValue::kCarryWeight, -0.01f);
+                }
+            });
+        }
+
+        float GetShoutRecoveryRemaining(Actor* a_actor) {
+            if (!a_actor) {
+                return 0.0f;
+            }
+            if (AIProcess* process = a_actor->GetActorRuntimeData().currentProcess) {
+                if (HighProcessData* high = process->high) {
+                    return std::max(0.0f, high->voiceRecoveryTime);
+                }
+            }
+            return 0.0f;
+        }
+
+        void QueueClearShoutCooldown(Actor* a_actor) {
+            QueueActorTask(a_actor, [](Actor* actor) {
+                if (AIProcess* process = actor->GetActorRuntimeData().currentProcess) {
+                    if (HighProcessData* high = process->high) {
+                        high->voiceRecoveryTime = 0.0f;
+                    }
+                }
+            });
+        }
+
+        void QueueSetPlayerPerkCount(PlayerCharacter* a_player, int a_count) {
+            const auto clamped = static_cast<std::int8_t>(std::clamp(a_count, 0, 127));
+            QueueActorTask(a_player, [clamped](Actor* actor) {
+                if (auto* player = skyrim_cast<PlayerCharacter*>(actor)) {
+                    player->GetPlayerRuntimeData().perkCount = clamped;
+                }
+            });
+        }
     }
 
     void DrawDataEditorSection() {
@@ -72,6 +171,10 @@ namespace GTS::Ext {
         static bool s_pinCrosshair = false;
         static RE::FormID s_lastTargetId = 0;
         static float s_scaleInput = 1.0f;
+        static std::unordered_map<std::uint64_t, float> s_avDrafts;
+        static std::uint64_t s_editingAvKey = 0;
+        static int s_perkDraft = 0;
+        static bool s_editingPerk = false;
 
         if (!ImGui::CollapsingHeader("主角 / NPC 数据快捷编辑", ImUtil::HeaderFlagsDefaultOpen)) {
             return;
@@ -189,6 +292,9 @@ namespace GTS::Ext {
         if (s_lastTargetId != target->formID) {
             s_lastTargetId = target->formID;
             s_scaleInput = targetScale;
+            s_avDrafts.clear();
+            s_editingAvKey = 0;
+            s_editingPerk = false;
         }
 
         ImGui::PushID(target);
@@ -387,6 +493,170 @@ namespace GTS::Ext {
             ImGui::InputFloat("胸部变形 (fBreastsScale)", &data->fBreastsScale, 0.05f, 0.25f, "%.2f");
             ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
             ImGui::InputFloat("腹部变形 (fBellyScale)", &data->fBellyScale, 0.05f, 0.25f, "%.2f");
+
+            ImGui::TreePop();
+        }
+
+        if (ImGui::TreeNode("原游戏角色数据（Skyrim 原生属性）##VanillaActorData")) {
+            auto drawBaseAV = [&](const char* a_label, ActorValue a_av, float a_min, float a_max, float a_step, float a_fastStep, const char* a_fmt, const char* a_tooltip, bool a_showCurrent = false) {
+                const float liveBase = GetRawBaseAV(target, a_av);
+                const std::uint64_t key = (static_cast<std::uint64_t>(target->formID) << 16) | static_cast<std::uint16_t>(a_av);
+                float& val = s_avDrafts[key];
+                if (s_editingAvKey != key) {
+                    val = liveBase;
+                }
+
+                ImGui::PushID(static_cast<int>(a_av));
+                ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.5f);
+                const bool changed = ImGui::InputFloat(a_label, &val, a_step, a_fastStep, a_fmt, ImGuiInputTextFlags_AutoSelectAll);
+                const bool active = ImGui::IsItemActive();
+                const bool deactivatedAfterEdit = ImGui::IsItemDeactivatedAfterEdit();
+
+                if (active) {
+                    s_editingAvKey = key;
+                } else if (s_editingAvKey == key) {
+                    s_editingAvKey = 0;
+                }
+
+                if ((changed && !active) || deactivatedAfterEdit) {
+                    val = std::clamp(val, a_min, a_max);
+                    QueueSetRawBaseAV(target, a_av, val);
+                }
+
+                if (a_tooltip && a_tooltip[0] != '\0') {
+                    ImGuiEx::Tooltip(a_tooltip);
+                }
+                if (a_showCurrent) {
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("当前 %.0f / 上限 %.0f", GetAV(target, a_av), GetMaxAV(target, a_av));
+                }
+                ImGui::PopID();
+            };
+
+            ImGuiEx::HelpText(
+                "安全修改说明",
+                "此处直接读写 Skyrim 原生 ActorValue 基础值（所有写入均经 SKSE 主线程任务执行，避免 AE 闪退）。\n"
+                "键盘输入后按回车或点击空白处生效；点击左右 +/- 按钮立即生效。"
+            );
+
+            const float shoutCd = GetShoutRecoveryRemaining(target);
+            ImGui::TextDisabled(
+                "等级: %u | 体重: %.0f | 总护甲: %.0f | 总魔抗: %.0f%% | 龙吼剩余冷却: %.1fs",
+                target->GetLevel(),
+                target->GetWeight(),
+                GetAV(target, ActorValue::kDamageResist),
+                GetAV(target, ActorValue::kResistMagic),
+                shoutCd
+            );
+
+            ImGui::SeparatorText("核心三围基础值 (Base)");
+            drawBaseAV("基础生命 (Health)",  ActorValue::kHealth,  1.0f, 100000.0f, 10.0f, 100.0f, "%.0f", "不含装备/BUFF/GTS 窃取加成的原版基础生命值。", true);
+            drawBaseAV("基础魔力 (Magicka)", ActorValue::kMagicka, 0.0f, 100000.0f, 10.0f, 100.0f, "%.0f", "不含装备/BUFF/GTS 窃取加成的原版基础魔力值。", true);
+            drawBaseAV("基础耐力 (Stamina)", ActorValue::kStamina, 0.0f, 100000.0f, 10.0f, 100.0f, "%.0f", "不含装备/BUFF/GTS 窃取加成的原版基础耐力值。", true);
+
+            ImGui::SeparatorText("移动、负重与战斗基础属性");
+            drawBaseAV("基础负重 (CarryWeight)",    ActorValue::kCarryWeight,       0.0f,  100000.0f, 50.0f, 200.0f, "%.0f", "原版基础负重上限（总负重还会受 GTS 体型与装备加成影响）。");
+            drawBaseAV("移动速度 (SpeedMult)",      ActorValue::kSpeedMult,         10.0f, 1000.0f,   5.0f,  25.0f,  "%.0f%%", "原版移动速度百分比（100% = 默认速度；修改后自动刷新移动速度缓存）。");
+            drawBaseAV("攻击伤害倍率 (AttackMult)", ActorValue::kAttackDamageMult,  0.1f,  100.0f,    0.1f,  0.5f,   "%.2fx", "武器/攻击基础伤害倍率（1.00x = 原版默认）。");
+            drawBaseAV("徒手伤害 (UnarmedDamage)",  ActorValue::kUnarmedDamage,     0.0f,  10000.0f,  5.0f,  25.0f,  "%.1f", "原版空手攻击基础伤害。");
+            drawBaseAV("龙吼冷却倍率 (ShoutMult)",  ActorValue::kShoutRecoveryMult, 0.0f,  5.0f,      0.05f, 0.25f,  "%.2fx", "0.00x = 龙吼无冷却；1.00x = 原版冷却。");
+            drawBaseAV("基础护甲 (DamageResist)",   ActorValue::kDamageResist,     -500.0f, 10000.0f, 10.0f, 50.0f,  "%.0f", "基础物理护甲值（不含穿戴护甲数值）。");
+            drawBaseAV("基础魔抗 (ResistMagic)",    ActorValue::kResistMagic,      -100.0f, 100.0f,   5.0f,  15.0f,  "%.0f%%", "基础魔法抗性百分比（原版上限通常为 85%）。");
+
+            if (target->IsPlayerRef()) {
+                ImGui::SeparatorText("主角原版资源与龙吼");
+                if (auto* player = PlayerCharacter::GetSingleton()) {
+                    const int livePerks = static_cast<int>(player->GetPlayerRuntimeData().perkCount);
+                    if (!s_editingPerk) {
+                        s_perkDraft = livePerks;
+                    }
+                    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.5f);
+                    const bool perkChanged = ImGui::InputInt("原版技能点数 (Perk)##VanillaPerkPts", &s_perkDraft, 1, 5);
+                    const bool perkActive = ImGui::IsItemActive();
+                    const bool perkDeactivated = ImGui::IsItemDeactivatedAfterEdit();
+                    s_editingPerk = perkActive;
+                    if ((perkChanged && !perkActive) || perkDeactivated) {
+                        s_perkDraft = std::clamp(s_perkDraft, 0, 127);
+                        QueueSetPlayerPerkCount(player, s_perkDraft);
+                    }
+                    ImGuiEx::Tooltip("天际原版天赋树可用技能点数（引擎存储类型为 int8，范围 0 ~ 127）。");
+                    ImGui::SameLine();
+                    if (ImGuiEx::Button("+1##VanillaPerk1")) {
+                        QueueSetPlayerPerkCount(player, livePerks + 1);
+                    }
+                    ImGui::SameLine();
+                    if (ImGuiEx::Button("+5##VanillaPerk5")) {
+                        QueueSetPlayerPerkCount(player, livePerks + 5);
+                    }
+                    ImGui::SameLine();
+                    if (ImGuiEx::Button("+10##VanillaPerk10")) {
+                        QueueSetPlayerPerkCount(player, livePerks + 10);
+                    }
+                }
+
+                drawBaseAV("龙魂数量 (DragonSouls)", ActorValue::kDragonSouls, 0.0f, 999.0f, 1.0f, 5.0f, "%.0f", "可用于解锁原版龙吼的龙魂数量。");
+                ImGui::SameLine();
+                if (ImGuiEx::Button("+5 龙魂##AddSouls5")) {
+                    const float cur = GetRawBaseAV(target, ActorValue::kDragonSouls);
+                    QueueSetRawBaseAV(target, ActorValue::kDragonSouls, std::clamp(cur + 5.0f, 0.0f, 999.0f));
+                }
+
+                if (ImGuiEx::Button("清空原版龙吼冷却##ClearShoutCD", "将玩家当前正在进行的原版龙吼冷却归零。")) {
+                    QueueClearShoutCooldown(target);
+                }
+            }
+
+            if (ImGui::TreeNode("恢复速率与元素/毒病抗性##VanillaRegenResist")) {
+                drawBaseAV("生命恢复速率 (HealRate)",      ActorValue::kHealRate,      0.0f, 100.0f, 0.2f, 1.0f, "%.2f", "每秒基础生命恢复百分比。");
+                drawBaseAV("魔力恢复速率 (MagickaRate)",   ActorValue::kMagickaRate,   0.0f, 100.0f, 0.5f, 2.0f, "%.2f", "每秒基础魔力恢复百分比。");
+                drawBaseAV("耐力恢复速率 (StaminaRate)",   ActorValue::kStaminaRate,   0.0f, 100.0f, 0.5f, 2.0f, "%.2f", "每秒基础耐力恢复百分比。");
+                drawBaseAV("基础火焰抗性 (ResistFire)",    ActorValue::kResistFire,    -100.0f, 100.0f, 5.0f, 15.0f, "%.0f%%", "基础火焰抗性百分比。");
+                drawBaseAV("基础寒霜抗性 (ResistFrost)",   ActorValue::kResistFrost,   -100.0f, 100.0f, 5.0f, 15.0f, "%.0f%%", "基础寒霜抗性百分比。");
+                drawBaseAV("基础闪电抗性 (ResistShock)",   ActorValue::kResistShock,   -100.0f, 100.0f, 5.0f, 15.0f, "%.0f%%", "基础闪电抗性百分比。");
+                drawBaseAV("基础毒素抗性 (PoisonResist)",  ActorValue::kPoisonResist,  -100.0f, 100.0f, 5.0f, 15.0f, "%.0f%%", "基础毒素抗性百分比。");
+                drawBaseAV("基础疾病抗性 (ResistDisease)", ActorValue::kResistDisease, -100.0f, 100.0f, 5.0f, 15.0f, "%.0f%%", "基础疾病抗性百分比。");
+                ImGui::TreePop();
+            }
+
+            if (ImGui::TreeNode("原版 18 项技能等级##VanillaSkillsTree")) {
+                ImGui::TextDisabled("直接修改目标的技能基础值（不会强行拉高角色总等级，立即生效）。");
+                static constexpr std::array<std::pair<const char*, ActorValue>, 18> kSkills = {{
+                    { "单手武器 (OneHanded)",  ActorValue::kOneHanded },
+                    { "双手武器 (TwoHanded)",  ActorValue::kTwoHanded },
+                    { "箭术 (Archery)",        ActorValue::kArchery },
+                    { "格挡 (Block)",          ActorValue::kBlock },
+                    { "锻造 (Smithing)",       ActorValue::kSmithing },
+                    { "重甲 (HeavyArmor)",     ActorValue::kHeavyArmor },
+                    { "轻甲 (LightArmor)",     ActorValue::kLightArmor },
+                    { "偷窃 (Pickpocket)",     ActorValue::kPickpocket },
+                    { "开锁 (Lockpicking)",    ActorValue::kLockpicking },
+                    { "潜行 (Sneak)",          ActorValue::kSneak },
+                    { "炼金 (Alchemy)",        ActorValue::kAlchemy },
+                    { "口才 (Speech)",         ActorValue::kSpeech },
+                    { "变化系 (Alteration)",   ActorValue::kAlteration },
+                    { "召唤系 (Conjuration)",  ActorValue::kConjuration },
+                    { "毁灭系 (Destruction)",  ActorValue::kDestruction },
+                    { "幻术系 (Illusion)",     ActorValue::kIllusion },
+                    { "恢复系 (Restoration)",  ActorValue::kRestoration },
+                    { "附魔 (Enchanting)",     ActorValue::kEnchanting }
+                }};
+
+                if (ImGuiEx::Button("全部技能设为 100##AllSkills100", "将该角色的 18 项原版技能基础值全部设为 100。")) {
+                    QueueActorTask(target, [](Actor* actor) {
+                        if (ActorValueOwner* avOwner = actor->AsActorValueOwner()) {
+                            for (const auto& entry : kSkills) {
+                                avOwner->SetBaseActorValue(entry.second, 100.0f);
+                            }
+                        }
+                    });
+                }
+
+                for (const auto& [label, av] : kSkills) {
+                    drawBaseAV(label, av, 0.0f, 255.0f, 1.0f, 10.0f, "%.0f", nullptr, false);
+                }
+
+                ImGui::TreePop();
+            }
 
             ImGui::TreePop();
         }

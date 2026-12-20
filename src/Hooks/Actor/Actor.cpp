@@ -3,6 +3,7 @@
 #include "Config/Config.hpp"
 
 #include "Hooks/Util/HookUtil.hpp"
+#include "Extensions/StompAssist.hpp"
 #include "Managers/AttributeManager.hpp"
 #include "Managers/FurnitureManager.hpp"
 #include "Managers/Damage/SizeHitEffects.hpp"
@@ -192,7 +193,7 @@ namespace Hooks {
 				if (!a_actor) return;
 
 				if (TransientActorData* data = Transient::GetActorData(a_actor)) {
-					if (data->RecallPauseTimer.Gate()) {
+					if (data->RecallPauseTimer.Gate() && !Ext::IsStompAssistActive(a_actor)) {
 						return;
 					}
 					if (FurnitureManager::ValidActor(a_actor) && data->BlockMovementTimer.Gate()) {

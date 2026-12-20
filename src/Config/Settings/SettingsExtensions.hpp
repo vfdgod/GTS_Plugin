@@ -75,6 +75,7 @@ struct SettingsPlayerTinyCalamitySim_t {
     bool bSizeSteal = false;
     bool bRage = false;
     bool bShrinkingGaze = false;
+    float fPowerLevel = 1.0f;
 };
 TOML_SERIALIZABLE(SettingsPlayerTinyCalamitySim_t);
 
@@ -144,6 +145,37 @@ struct SettingsOverrides_t {
 };
 TOML_SERIALIZABLE(SettingsOverrides_t);
 
+struct SettingsAudioVolumes_t {
+    float fMasterGain = 1.50f;
+    float fWalkGain = 1.00f;
+    float fStompGain = 1.00f;
+    float fJumpLandGain = 1.00f;
+    float fLaughGain = 1.50f;
+    float fMoanGain = 1.50f;
+};
+TOML_SERIALIZABLE(SettingsAudioVolumes_t);
+
+struct SettingsGameAudioMixer_t {
+    bool bEnable = false;
+    float fMusic = 0.50f;
+    float fAmbient = 0.60f;
+    float fVoiceNPC = 0.80f;
+    float fGameSFX = 0.80f;
+    float fGameFootsteps = 0.80f;
+    float fGTSFootsteps = 1.00f;
+    float fGTSFootstepEffects = 1.00f;
+    float fGTSVoice = 1.00f;
+    float fGTSEffects = 1.00f;
+};
+TOML_SERIALIZABLE(SettingsGameAudioMixer_t);
+
+struct SettingsCrushThreshold_t {
+    bool bEnable = false;
+    float fBaseSizeDiff = 10.0f;
+    bool bApplyCalamityReduction = true;
+};
+TOML_SERIALIZABLE(SettingsCrushThreshold_t);
+
 struct SettingsExtensions_t {
     bool bShareSettingsGlobally = true;
     SettingsLocalization_t Localization = {};
@@ -154,6 +186,9 @@ struct SettingsExtensions_t {
     SettingsShrinkRecall_t ShrinkRecall = {};
     SettingsSizeLimitRules_t SizeLimit = {};
     SettingsOverrides_t Overrides = {};
+    SettingsAudioVolumes_t AudioVolumes = {};
+    SettingsGameAudioMixer_t GameAudioMixer = {};
+    SettingsCrushThreshold_t CrushThreshold = {};
 };
 TOML_SERIALIZABLE(SettingsExtensions_t);
 TOML_REGISTER_NAME(SettingsExtensions_t, "Extensions");

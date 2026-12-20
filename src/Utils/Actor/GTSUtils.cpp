@@ -1137,22 +1137,27 @@ namespace GTS {
 		});
 	}
 
+	static float GetEffectiveCalamityPowerLevel(Actor* giant) {
+		if (!TinyCalamityActive(giant)) {
+			return 1.0f;
+		}
+		if (HasRealTinyCalamity(giant)) {
+			if (auto TranData = Transient::GetActorData(giant)) { // Should save fps a bit compared to checking MGEF
+				return std::clamp(TranData->TinyCalamity_PowerLevel, 1.0f, 3.0f);
+			}
+			return 1.0f;
+		}
+		return GetSimulatedTinyCalamityPowerLevel(giant);
+	}
+
 	float GetCalamityPowerLevel(Actor* giant, float mult) {
 		if (!TinyCalamityActive(giant)) return 1.0f;
-		if (auto TranData = Transient::GetActorData(giant)) { // Should save fps a bit compared to checking MGEF
-			return TranData->TinyCalamity_PowerLevel * mult;
-		}
-		return 1.0f;
+		return GetEffectiveCalamityPowerLevel(giant) * mult;
 	}
 
 	float GetCalamityPowerLevelScaled(Actor* giant, float mult) {
 		if (!TinyCalamityActive(giant)) return 1.0f;
-
-		if (auto TranData = Transient::GetActorData(giant)) {
-			return 1.0f + (TranData->TinyCalamity_PowerLevel - 1.0f) * mult;
-		}
-
-		return 1.0f;
+		return 1.0f + (GetEffectiveCalamityPowerLevel(giant) - 1.0f) * mult;
 	}
 
 	void SetCalamityPowerLevel(Actor* giant, float power) {

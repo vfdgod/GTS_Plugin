@@ -36,6 +36,8 @@ namespace GTS {
 	bool IsHuman(Actor* actor);
 	bool IsBlacklisted(Actor* actor);
 	bool IsGTSTeammate(Actor* actor);
+	bool HasRealTinyCalamity(Actor* giant);
+	float GetSimulatedTinyCalamityPowerLevel(Actor* giant);
 	bool TinyCalamityActive(Actor* giant);
 	bool TinyCalamityCoreActive(Actor* giant);
 	bool TinyCalamitySprintBoostActive(Actor* giant);

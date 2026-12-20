@@ -44,7 +44,7 @@ namespace GTS {
     }
 
     bool CanTriggerKillMove(Actor* giant, Actor* enemy, DamageSource Cause, float baseDamage, float crushModifier, float killMoveChance_Crush) {
-        if (get_scale_difference(giant, enemy, SizeType::VisualScale, false, false) >= Action_Crush * crushModifier) {
+        if (get_scale_difference(giant, enemy, SizeType::VisualScale, false, false) >= GetEffectiveCrushThreshold(giant, crushModifier)) {
             killMoveChance_Crush = Config::KillMove.fKillMoveChance_Crush;
         }
         const float combinedChance = std::clamp(Config::KillMove.fKillMoveChance_Death + killMoveChance_Crush, 0.0f, 100.0f);
