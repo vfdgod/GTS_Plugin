@@ -155,6 +155,8 @@ namespace GTS {
 					ApplyActionCooldown(tiny, CooldownSource::Damage_Launch);
 
 					if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkDeadlyRumble) && CanDoDamage(giant, tiny, true)) {
+						auto* tinyTransient = Transient::GetActorData(tiny);
+						const bool footLimitProtected = tinyTransient && Time::WorldTimeElapsed() <= tinyTransient->FootDamageLimitGuardUntil;
 
 						float damage = BaseDamage * BalanceSizeDamage(sizeRatio) * force * highheel;
 						if (OwnsPerk) { // Apply only when we have DisastrousTremor perk
@@ -165,18 +167,20 @@ namespace GTS {
 							}
 						}
 
-						if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkRuinousStride) || GetCalamityPowerLevel(giant) > 1.5f) {
-							if ((tiny->IsDead() || GetAV(tiny,ActorValue::kHealth) <= 0.0f) && GetCalamityPowerLevel(giant) > 1.5f) {
-								damage *= GetCalamityPowerLevel(giant, 5.0f);
-								sizeRatio *= GetCalamityPowerLevel(giant, 9.0f);
+						if (!footLimitProtected) {
+							if (Runtime::HasPerkTeam(giant, Runtime::PERK.GTSPerkRuinousStride) || GetCalamityPowerLevel(giant) > 1.5f) {
+								if ((tiny->IsDead() || GetAV(tiny,ActorValue::kHealth) <= 0.0f) && GetCalamityPowerLevel(giant) > 1.5f) {
+									damage *= GetCalamityPowerLevel(giant, 5.0f);
+									sizeRatio *= GetCalamityPowerLevel(giant, 9.0f);
+								}
+								if (ObliterateCheck(giant, tiny, sizeRatio, damage * 1.5f)) {
+									return;
+								}
+								damage *= 1.5f;
 							}
-							if (ObliterateCheck(giant, tiny, sizeRatio, damage * 1.5f)) {
-								return;
-							}
-							damage *= 1.5f;
+							
+							InflictSizeDamage(giant, tiny, damage);
 						}
-						
-						InflictSizeDamage(giant, tiny, damage);
 					}
 
 					if (GetAV(tiny, ActorValue::kHealth) > 0.0f && (IsRagdolled(tiny) || IsinRagdollState(tiny))) { // Don't launch again

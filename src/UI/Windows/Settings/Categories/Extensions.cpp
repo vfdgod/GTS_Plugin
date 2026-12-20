@@ -955,8 +955,12 @@ namespace GTS {
 					}
 				}
 
-				if (ImGuiEx::Button("立即执行移动##RecallNowBtn")) {
-					Ext::ShrinkRecall::RecallNow(true, true);
+				if (ImGuiEx::Button("立即执行移动##RecallNowBtn", "排入主循环立即移动附近缩小目标；若当前菜单暂停了游戏，关闭菜单后立即生效。")) {
+					Ext::ShrinkRecall::RequestRecall(true, true);
+				}
+				if (Ext::ShrinkRecall::HasPendingRecall()) {
+					ImGui::SameLine();
+					ImGui::TextColored(ImUtil::Colors::OK, "已排队，关闭菜单后立即移动");
 				}
 
 				ImGui::Spacing();

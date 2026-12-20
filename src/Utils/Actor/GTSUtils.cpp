@@ -753,7 +753,10 @@ namespace GTS {
 		}
 
 		const float levelbonus = 1.0f + ((GetGtsSkillLevel(attacker) * 0.01f) * 0.50f);
-		const float damage_multiplier = levelbonus * Config::Balance.fSizeDamageMult;
+		const float difficulty = (attacker->IsPlayerRef() || receiver->IsPlayerRef())
+			? std::max(GetDifficultyMultiplier(attacker, receiver), 0.01f)
+			: 1.0f;
+		const float damage_multiplier = levelbonus * Config::Balance.fSizeDamageMult * difficulty;
 		if (damage_multiplier <= 0.0f) {
 			return value;
 		}

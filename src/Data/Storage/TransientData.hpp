@@ -164,6 +164,7 @@ namespace GTS {
 		bool ShrinkAttackBlockActive = false;
 		bool FollowerNoAIAcquireAdded = false;
 		bool FollowerGTOnlyActive = false;
+		double FootDamageLimitGuardUntil = 0.0;
 
 		std::vector<Actor*> shrinkies;
 		std::vector<Actor*> toSandwich;

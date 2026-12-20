@@ -24,6 +24,10 @@ namespace GTS::Ext::ShrinkRecall {
         constexpr float RECALL_NOTIFY_INTERVAL_MAX = 600.0f;
         constexpr int RECALL_FRONT_PER_ROW = 5;
 
+        std::atomic<bool> g_pendingRecall{ false };
+        std::atomic<bool> g_pendingNotifyEmpty{ true };
+        std::atomic<bool> g_pendingNotifySuccess{ true };
+
         template <class Enum>
         bool TryParseEnumString(const std::string& a_value, Enum& a_out) {
             if (auto parsed = magic_enum::enum_cast<Enum>(a_value); parsed.has_value()) {
@@ -213,7 +217,10 @@ namespace GTS::Ext::ShrinkRecall {
             for (std::size_t index = 0; index < a_recalledActors.size(); ++index) {
                 Actor* actor = a_recalledActors[index];
                 RE::NiPoint3 destination = playerPos + GetRecallPlacementOffset(index, placement, forward, right);
-                destination.z = playerPos.z;
+                destination.z = playerPos.z + 2.0f;
+                if (auto* charcont = actor->GetCharController()) {
+                    charcont->SetLinearVelocityImpl(0.0f);
+                }
                 actor->SetPosition(destination, true);
                 StartRecallPause(actor, a_pauseDuration);
             }
@@ -250,7 +257,7 @@ namespace GTS::Ext::ShrinkRecall {
         }
 
         void RecallShrunkenActorsEvent(const ManagedInputEvent&) {
-            RecallNow(true, true);
+            RequestRecall(true, true);
         }
 
         void ToggleSizeLimitRulesEvent(const ManagedInputEvent&) {
@@ -269,6 +276,16 @@ namespace GTS::Ext::ShrinkRecall {
             }
         }
 
+    }
+
+    void RequestRecall(bool a_notifyEmpty, bool a_notifySuccess) {
+        g_pendingNotifyEmpty.store(a_notifyEmpty, std::memory_order_relaxed);
+        g_pendingNotifySuccess.store(a_notifySuccess, std::memory_order_relaxed);
+        g_pendingRecall.store(true, std::memory_order_release);
+    }
+
+    bool HasPendingRecall() {
+        return g_pendingRecall.load(std::memory_order_acquire);
     }
 
     std::size_t RecallNow(bool a_notifyEmpty, bool a_notifySuccess) {
@@ -302,6 +319,12 @@ namespace GTS::Ext::ShrinkRecall {
     }
 
     void Update() {
+        if (g_pendingRecall.exchange(false, std::memory_order_acq_rel)) {
+            const bool notifyEmpty = g_pendingNotifyEmpty.load(std::memory_order_relaxed);
+            const bool notifySuccess = g_pendingNotifySuccess.load(std::memory_order_relaxed);
+            RecallNow(notifyEmpty, notifySuccess);
+        }
+
         const auto& cfg = Config::Extensions.ShrinkRecall;
         if (!cfg.bAuto && !cfg.bNotifyNearby) {
             return;

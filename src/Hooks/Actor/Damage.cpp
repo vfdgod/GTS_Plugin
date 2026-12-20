@@ -310,18 +310,20 @@ namespace Hooks {
 						logger::info("Damage Pre: {}", a_dmg);
 						logger::info("Should be killed: {}", ShouldBeKilled);
 					}*/
-					if (!ShouldBeKilled) {
+					TransientActorData* data = Transient::GetActorData(a_this);
+					const bool IsBeingSizeDamaged = data && data->IsBeingSizeDamaged;
+
+					if (!ShouldBeKilled && !IsBeingSizeDamaged) {
 						a_dmg *= GetTotalDamageResistance(a_this, a_source);
 						// ^ This function applies damage resistance from being large
 						// Also makes receiver immune to all (?) damage for ~2.5 sec if health gate was triggered
 					}
 
-					if (HealthGateProtection(a_this, a_source, a_dmg)) { // When Health Gate is true, initial hit full damage immunity is applied here 
+					if (!IsBeingSizeDamaged && HealthGateProtection(a_this, a_source, a_dmg)) { // When Health Gate is true, initial hit full damage immunity is applied here 
 						a_dmg *= 0.0f;
 					}
 
-					TransientActorData* data = Transient::GetActorData(a_this);
-					if (data && data->IsBeingSizeDamaged) goto skipOverKill;
+					if (IsBeingSizeDamaged) goto skipOverKill;
 
 					DoOverkill(a_source, a_this, a_dmg);
 					RecordPushForce(a_this, a_source);

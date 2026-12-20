@@ -205,7 +205,8 @@ namespace GTS {
 		}
 		float size_difference = get_scale_difference(giant, tiny, SizeType::VisualScale, false, true);
 		float damage_result = CalculateSizeDamage(giant, tiny, Cause, damage); // <--- GetCalamityPowerLevel is applied here
-		damage_result = LimitSizeDamageToMaxHealthPercent(giant, tiny, damage_result, GetFootActionDamageLimitPercent(damage_limit_kind));
+		const float limit_percent = GetFootActionDamageLimitPercent(damage_limit_kind);
+		damage_result = LimitSizeDamageToMaxHealthPercent(giant, tiny, damage_result, limit_percent);
 		
 		TinyCalamity_ShrinkActor(giant, tiny, damage_result);
 
@@ -224,10 +225,34 @@ namespace GTS {
 			}
 		}
 		if (apply_damage) {
+			const float max_health = limit_percent > 0.0f ? GetMaxAV(tiny, ActorValue::kHealth) : 0.0f;
+			const float hp_before = limit_percent > 0.0f ? GetAV(tiny, ActorValue::kHealth) : 0.0f;
+			if (limit_percent > 0.0f) {
+				if (auto* transient = Transient::GetActorData(tiny)) {
+					transient->FootDamageLimitGuardUntil = Time::WorldTimeElapsed() + 0.15;
+				}
+			}
+
 			SizeHitEffects::PerformInjuryDebuff(giant, tiny, damage_result * bbmult, random);
 			// ^ Chance to break bonues and inflict additional damage, as well as making target more vulerable to size damage
 			ModVulnerability(giant, tiny, damage_result);
-			InflictSizeDamage(giant, tiny, damage_result);
+
+			float final_damage = damage_result;
+			if (limit_percent > 0.0f && max_health > 0.0f) {
+				const float max_allowed_loss = max_health * (std::clamp(limit_percent, 0.0f, 100.0f) * 0.01f);
+				const float already_dealt = std::max(0.0f, hp_before - GetAV(tiny, ActorValue::kHealth));
+				const float remaining_loss = std::max(0.0f, max_allowed_loss - already_dealt);
+				if (remaining_loss <= 0.0f) {
+					final_damage = 0.0f;
+				} else {
+					const float remaining_percent = (remaining_loss / max_health) * 100.0f;
+					final_damage = LimitSizeDamageToMaxHealthPercent(giant, tiny, final_damage, remaining_percent);
+				}
+			}
+
+			if (final_damage > 0.0f) {
+				InflictSizeDamage(giant, tiny, final_damage);
+			}
 			CrushCheck(giant, tiny, size_difference, crush_threshold, Cause);
 		}
 	}

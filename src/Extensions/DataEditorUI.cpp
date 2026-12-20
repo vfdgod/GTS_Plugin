@@ -406,8 +406,12 @@ namespace GTS::Ext {
             s_scaleInput = get_target_scale(target);
         }
         ImGui::SameLine();
-        if (ImGuiEx::Button("立即召回缩小目标", "立刻执行一次「移动缩小目标到附近」。")) {
-            Ext::ShrinkRecall::RecallNow(true, true);
+        if (ImGuiEx::Button("立即召回缩小目标", "排入主循环执行一次「移动缩小目标到附近」；若菜单暂停了游戏，关闭菜单后立即生效。")) {
+            Ext::ShrinkRecall::RequestRecall(true, true);
+        }
+        if (Ext::ShrinkRecall::HasPendingRecall()) {
+            ImGui::SameLine();
+            ImGui::TextColored(ImUtil::Colors::OK, "已排队，关闭菜单后立即移动");
         }
 
         ImGui::PopID();
