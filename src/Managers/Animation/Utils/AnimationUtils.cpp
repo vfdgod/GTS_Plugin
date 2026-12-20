@@ -23,6 +23,7 @@
 #include "Managers/Rumble.hpp"
 
 #include "Managers/GTSSizeManager.hpp"
+#include "Extensions/OverrideManager.hpp"
 #include "Managers/HighHeel.hpp"
 
 #include "Magic/Effects/Common.hpp"
@@ -1383,10 +1384,13 @@ namespace GTS {
 			if (auto* b = find_node(giant, primary)) {
 				return b;
 			}
-			if (auto* b = find_node(giant, fallback)) {
-				return b;
+			if (Ext::OverrideManager::IsFemaleUnlockActive()) {
+				if (auto* b = find_node(giant, fallback)) {
+					return b;
+				}
+				return find_node(giant, "NPC Spine2 [Spn2]");
 			}
-			return find_node(giant, "NPC Spine2 [Spn2]");
+			return nullptr;
 		};
 		const std::array<NiAVObject*, 2> heart_bones = {
 			resolveHeartBone("L Breast03", "NPC L Breast"),

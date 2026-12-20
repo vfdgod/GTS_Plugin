@@ -4,6 +4,7 @@
 
 #include "Managers/HighHeel.hpp"
 #include "Systems/Rays/Raycast.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 
 namespace GTS {
@@ -272,6 +273,9 @@ namespace GTS {
 			if (auto* b = find_node(giant, bone_name)) {
 				return b;
 			}
+			if (!Ext::OverrideManager::IsFemaleUnlockActive()) {
+				return nullptr;
+			}
 			if (bone_name == "L Breast02") {
 				if (auto* b = find_node(giant, "NPC L Breast")) return b;
 				return find_node(giant, "NPC Spine2 [Spn2]");
@@ -340,6 +344,7 @@ namespace GTS {
 
 		auto resolveCleavageNode = [&](std::string_view primary, std::string_view fallback1, std::string_view fallback2) -> NiAVObject* {
 			if (auto* b = find_node(giant, primary)) return b;
+			if (!Ext::OverrideManager::IsFemaleUnlockActive()) return nullptr;
 			if (auto* b = find_node(giant, fallback1)) return b;
 			return find_node(giant, fallback2);
 		};

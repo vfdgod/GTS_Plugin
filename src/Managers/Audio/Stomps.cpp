@@ -2,6 +2,7 @@
 #include "Managers/Audio/Footstep.hpp"
 
 #include "Config/Config.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 #include "Managers/Audio/AudioObtainer.hpp"
 #include "Managers/Audio/AudioParams.hpp"
@@ -14,8 +15,8 @@ namespace GTS {
 	void StompManager::PlayNewOrOldStomps(Actor* giant, float modifier, FootEvent foot_kind, std::string_view find_foot, bool Strong) {
 		const bool UseOtherHeelSet = Config::Audio.bUseOtherHighHeelSet;
 
-		if (UseOtherHeelSet && HighHeelManager::IsWearingHH(giant)) {
-			PlayStompSounds(giant, modifier, find_foot, foot_kind, get_visual_scale(giant), Strong); // Play stomp sounds made by TimKroyer
+		if ((UseOtherHeelSet && HighHeelManager::IsWearingHH(giant)) || Ext::OverrideManager::IsRexzillaStompActive()) {
+			PlayStompSounds(giant, modifier, find_foot, foot_kind, get_visual_scale(giant), Strong); // Play dedicated stomp sounds
 		} else {
 			DoFootstepSound(giant, modifier, foot_kind, find_foot); // Just treat it like footsteps
 		}

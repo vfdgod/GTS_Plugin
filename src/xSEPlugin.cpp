@@ -5,6 +5,7 @@
 #include "Hooks/Engine/Main.hpp"
 #include "Utils/Plugin/InitUtils.hpp"
 #include "Utils/Plugin/Logger.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 namespace {
 
@@ -12,6 +13,12 @@ namespace {
 
 		if (!SKSE::GetMessagingInterface()->RegisterListener([](SKSE::MessagingInterface::Message *message) {
 			switch (message->type) {
+
+				// Called after all SKSE plugins have loaded. Required for OAR custom condition registration.
+				case SKSE::MessagingInterface::kPostLoad: {
+					GTS::Ext::OverrideManager::OnPostLoad();
+					break;
+				}
 
 				// Called after all kPostLoad message handlers have run.
 				case SKSE::MessagingInterface::kPostPostLoad: {
@@ -22,6 +29,7 @@ namespace {
 				// All ESM/ESL/ESP plugins have loaded, main menu is now active.
 				case SKSE::MessagingInterface::kDataLoaded: {
 					GTS::EventDispatcher::DoDataReady();
+					GTS::Ext::OverrideManager::OnDataLoaded();
 					GTS::CPrintPluginInfo();
 					Hooks::InstallSMPBridge();
 					break;

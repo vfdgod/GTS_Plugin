@@ -13,6 +13,7 @@
 
 #include "Config/Config.hpp"
 #include "Config/ConfigModHandler.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 #include "Utils/QuestUtil.hpp"
 #include "Managers/Animation/AnimationManager.hpp"
@@ -416,7 +417,9 @@ namespace GTS {
 
 
 	        if (ImGui::CollapsingHeader("Experimental", ImUtil::HeaderFlagsDefaultOpen)) {
-				ImGuiEx::CheckBox("Allow Male Actors", &Config::General.bEnableMales, T0);
+				if (ImGuiEx::CheckBox("Allow Male Actors", &Config::General.bEnableMales, T0)) {
+					Ext::OverrideManager::SetFemaleUnlockFromGeneral(Config::General.bEnableMales);
+				}
 				ImGui::SameLine();
 				ImGuiEx::CheckBox("Apply Size Effects to all Actors", &Config::General.bAllActorSizeEffects, T1);
 				ImGuiEx::CheckBox("Override Item/NPC Interaction Range", &Config::General.bOverrideInteractionDist, T2);

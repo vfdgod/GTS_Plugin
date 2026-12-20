@@ -1,4 +1,5 @@
 #include "Managers/Damage/LaunchActor.hpp"
+#include "Extensions/OverrideManager.hpp"
 #include "Extensions/StompAssist.hpp"
 #include "Managers/GTSSizeManager.hpp"
 
@@ -89,7 +90,7 @@ namespace {
 		} else if (BreastL && BreastR) {
 			LaunchActor::LaunchAtNode(giant, radius, power, BreastL);
 			LaunchActor::LaunchAtNode(giant, radius, power, BreastR);
-		} else if (auto Spine2 = find_node(giant, "NPC Spine2 [Spn2]")) {
+		} else if (auto Spine2 = Ext::OverrideManager::IsFemaleUnlockActive() ? find_node(giant, "NPC Spine2 [Spn2]") : nullptr) {
 			LaunchActor::LaunchAtNode(giant, radius, power, Spine2);
 		}
 	}
@@ -229,14 +230,16 @@ namespace GTS {
 				case FootEvent::Butt:
 					LaunchAtCustomNode(giant, radius, power, LaunchSource::Normal, GetPairPoints(giant, THIGH_NODES));
 				break;
-				case FootEvent::Breasts:
-					for (const auto& pair : BREAST_NODES) {
-						if (auto points = GetPairPoints(giant, pair); !points.empty()) {
+				case FootEvent::Breasts: {
+					const size_t maxPairs = Ext::OverrideManager::IsFemaleUnlockActive() ? BREAST_NODES.size() : 2;
+					for (size_t i = 0; i < maxPairs; ++i) {
+						if (auto points = GetPairPoints(giant, BREAST_NODES[i]); !points.empty()) {
 							LaunchAtCustomNode(giant, radius, power, LaunchSource::Normal, points);
 							break;
 						}
 					}
-				break;
+					break;
+				}
 			}
 		}
 	}

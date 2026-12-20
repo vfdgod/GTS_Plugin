@@ -132,6 +132,18 @@ struct SettingsSizeLimitRules_t {
 };
 TOML_SERIALIZABLE(SettingsSizeLimitRules_t);
 
+struct SettingsOverrides_t {
+    bool bEnableAnimationOverride = true;
+    bool bEnableAudioOverride = true;
+    bool bAudioWalkFootsteps = true;
+    bool bAudioStomps = true;
+    bool bAudioJumpLands = true;
+    bool bAudioLaughs = true;
+    bool bAudioMoans = true;
+    bool bUnlockFemaleRestrictions = true;
+};
+TOML_SERIALIZABLE(SettingsOverrides_t);
+
 struct SettingsExtensions_t {
     bool bShareSettingsGlobally = true;
     SettingsLocalization_t Localization = {};
@@ -141,6 +153,7 @@ struct SettingsExtensions_t {
     SettingsFootActionDamageLimit_t FootActionDamageLimit = {};
     SettingsShrinkRecall_t ShrinkRecall = {};
     SettingsSizeLimitRules_t SizeLimit = {};
+    SettingsOverrides_t Overrides = {};
 };
 TOML_SERIALIZABLE(SettingsExtensions_t);
 TOML_REGISTER_NAME(SettingsExtensions_t, "Extensions");

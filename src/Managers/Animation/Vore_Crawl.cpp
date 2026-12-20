@@ -7,6 +7,7 @@
 #include "Managers/Rumble.hpp"
 
 #include "Utils/Actions/VoreUtils.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 using namespace GTS;
 
@@ -98,25 +99,28 @@ namespace {
 		auto ThighR = find_node(giant, "NPC R Thigh [RThg]");
 		auto ButtR = find_node(giant, "NPC R Butt");
 		auto ButtL = find_node(giant, "NPC L Butt");
-		if (ThighL && ThighR) {
-			const std::string_view buttNodeR = ButtR ? "NPC R Butt" : "NPC Pelvis [Pelv]";
-			const std::string_view buttNodeL = ButtL ? "NPC L Butt" : "NPC Pelvis [Pelv]";
-			
-			ApplyThighDamage(giant, true, false, Radius_ThighCrush_ButtCrush_Drop, Damage_ButtCrush_LegDrop * perk, 0.35f, 1.0f, 14, DamageSource::ThighCrushed);
-			ApplyThighDamage(giant, false, false, Radius_ThighCrush_ButtCrush_Drop, Damage_ButtCrush_LegDrop * perk, 0.35f, 1.0f, 14, DamageSource::ThighCrushed);
+		const bool allowButtFallback = Ext::OverrideManager::IsFemaleUnlockActive();
+		if ((ButtR && ButtL) || allowButtFallback) {
+			if (ThighL && ThighR) {
+				const std::string_view buttNodeR = ButtR ? "NPC R Butt" : "NPC Pelvis [Pelv]";
+				const std::string_view buttNodeL = ButtL ? "NPC L Butt" : "NPC Pelvis [Pelv]";
+				
+				ApplyThighDamage(giant, true, false, Radius_ThighCrush_ButtCrush_Drop, Damage_ButtCrush_LegDrop * perk, 0.35f, 1.0f, 14, DamageSource::ThighCrushed);
+				ApplyThighDamage(giant, false, false, Radius_ThighCrush_ButtCrush_Drop, Damage_ButtCrush_LegDrop * perk, 0.35f, 1.0f, 14, DamageSource::ThighCrushed);
 
-			DoDamageAtPoint(giant, Radius_Crawl_Vore_ButtImpact, Damage_Crawl_Vore_Butt_Impact * perk, ThighL, 10, 0.70f, 0.95f, DamageSource::Booty);
-			DoDamageAtPoint(giant, Radius_Crawl_Vore_ButtImpact, Damage_Crawl_Vore_Butt_Impact * perk, ThighR, 10, 0.70f, 0.95f, DamageSource::Booty);
-			DoDustExplosion(giant, 1.8f * dust, FootEvent::Right, buttNodeR);
-			DoDustExplosion(giant, 1.8f * dust, FootEvent::Left, buttNodeL);
-			DoFootstepSound(giant, 1.2f, FootEvent::Right, RNode);
-			DoFootstepSound(giant, 1.2f, FootEvent::Left, LNode);
-			DoLaunch(&data.giant, 2.25f, 5.0f, FootEvent::Butt);
+				DoDamageAtPoint(giant, Radius_Crawl_Vore_ButtImpact, Damage_Crawl_Vore_Butt_Impact * perk, ThighL, 10, 0.70f, 0.95f, DamageSource::Booty);
+				DoDamageAtPoint(giant, Radius_Crawl_Vore_ButtImpact, Damage_Crawl_Vore_Butt_Impact * perk, ThighR, 10, 0.70f, 0.95f, DamageSource::Booty);
+				DoDustExplosion(giant, 1.8f * dust, FootEvent::Right, buttNodeR);
+				DoDustExplosion(giant, 1.8f * dust, FootEvent::Left, buttNodeL);
+				DoFootstepSound(giant, 1.2f, FootEvent::Right, RNode);
+				DoFootstepSound(giant, 1.2f, FootEvent::Left, LNode);
+				DoLaunch(&data.giant, 2.25f, 5.0f, FootEvent::Butt);
 
-			float shake_power = Rumble_Crawl_KneeDrop * smt;
+				float shake_power = Rumble_Crawl_KneeDrop * smt;
 
-			Rumbling::Once("Butt_L", &data.giant, shake_power, 0.10f, buttNodeR, 0.0f);
-			Rumbling::Once("Butt_R", &data.giant, shake_power, 0.10f, buttNodeL,  0.0f);
+				Rumbling::Once("Butt_L", &data.giant, shake_power, 0.10f, buttNodeR, 0.0f);
+				Rumbling::Once("Butt_R", &data.giant, shake_power, 0.10f, buttNodeL,  0.0f);
+			}
 		}
 	}
 

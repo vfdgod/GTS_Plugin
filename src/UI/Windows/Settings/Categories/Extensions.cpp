@@ -17,6 +17,7 @@
 #include "Data/Persistent.hpp"
 #include "Extensions/DataEditorUI.hpp"
 #include "Extensions/Localization.hpp"
+#include "Extensions/OverrideManager.hpp"
 #include "Extensions/ShrinkRecall.hpp"
 #include "Extensions/SizeLimitRules.hpp"
 #include "Managers/Animation/Utils/CooldownManager.hpp"
@@ -527,6 +528,216 @@ namespace GTS {
 	}
 
 	void CategoryExtensions::DrawLeft() {
+
+		ImUtil_Unique
+		{
+			PSString TAnim = "实时控制男性 SAM 适配动画（OAR 条件 GTSMaleAnimOverride）。\n"
+			                 "开启后对男性角色生效；关闭后立刻恢复原版 GTS 动画，无需重启游戏。";
+			PSString TAudio = "实时热切换 Rexzilla 巨兽音效与原版 GTS 音效。\n"
+			                  "Rexzilla 音效存放在独立目录 Data/Sound/fx/GTS/Rexzilla/，不会破坏原版文件。\n"
+			                  "关闭后立刻恢复原版 GTS 音效，无需重启游戏。";
+			PSString TAudioWalk = "替换行走/奔跑脚步声（HighHeels / HighHeels_Alt，x1.5 ~ x96+）。";
+			PSString TAudioStomp = "替换轻踩与重踩音效（Stomps Light/Strong 与 HeavyStomp），\n"
+			                       "并允许未穿高跟鞋的男性角色直接使用完整的分体型踩踏音效。";
+			PSString TAudioJump = "替换跳跃落地音效（JumpLands x2 ~ x96+ 与 FootstepLand_L），\n"
+			                      "并允许未穿高跟鞋的男性角色直接使用分体型落地音效。";
+			PSString TAudioLaugh = "替换 4 类笑声/战吼槽位（Crush / Struggle / Overkill / Superiority）。";
+			PSString TAudioMoan = "替换 6 类成长/吞噬/喘息槽位（Absorption / Crush / Growth / Vore / RipCloth / HugDrain）。";
+			PSString TFemale = "一键切换所有已解除的仅限女性限制（与常规页「允许男性角色」双向同步）。\n"
+			                   "关闭后立刻恢复原版仅限女性的动作判定、碰撞、成长强化、语音及 3BA 骨骼硬性要求。";
+			PSString TRescan = "重新扫描磁盘上的 OAR 男性动画子模组与 Rexzilla 音效文件，并重新应用热替换。";
+
+			if (ImGui::CollapsingHeader("覆盖管理（动画 / 音频 / 限制女性解除）", ImUtil::HeaderFlagsDefaultOpen)) {
+				auto& ov = Config::Extensions.Overrides;
+				const auto snap = Ext::OverrideManager::GetSnapshot();
+
+				if (ImGuiEx::Button("重新扫描覆盖文件##RescanOverrides", TRescan)) {
+					Ext::OverrideManager::RescanDiskAssets();
+				}
+				ImGui::SameLine();
+				ImGui::TextDisabled("动画 %zu 组(%zu) | 音频 %zu/%zu SNDR | 限制解除: %s",
+					snap.OarSubmods.size(),
+					snap.TotalOarHkxCount,
+					snap.TotalActiveSndrs,
+					snap.TotalManagedSndrs,
+					snap.FemaleUnlockActive ? "开启" : "关闭"
+				);
+
+				// --- 1. Animation Override ---
+				ImGui::SeparatorText("1. 动画覆盖（男性 SAM 适配 / OAR）");
+				if (ImGuiEx::CheckBox("启用动画覆盖（男性 SAM 适配）", &ov.bEnableAnimationOverride, TAnim)) {
+					Ext::OverrideManager::SyncWithConfig(true);
+				}
+				ImGui::TextColored(
+					(snap.OarApiConnected && snap.AnimOverrideActive) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+					"状态：%s | %s",
+					snap.OarStatusText.c_str(),
+					snap.AnimOverrideActive ? "男性适配动画生效中" : "已暂停（当前使用原版 GTS 动画）"
+				);
+				ImGui::TextDisabled("已扫描子模组：%zu 组，共 %zu 个 .hkx 动画", snap.OarSubmods.size(), snap.TotalOarHkxCount);
+
+				const std::string animTreeLabel = fmt::format(
+					"查看动画覆盖明细（{} 组 / {} 个 .hkx）##OarDetailTree",
+					snap.OarSubmods.size(),
+					snap.TotalOarHkxCount
+				);
+				if (ImGui::TreeNode(animTreeLabel.c_str())) {
+					ImGui::TextDisabled("目录：Data/meshes/actors/character/animations/OpenAnimationReplacer/GTS_Male_SAM/");
+					if (snap.OarSubmods.empty()) {
+						ImGui::TextColored(ImUtil::Colors::Warning, "未检测到 GTS_Male_SAM OAR 动画包。");
+					} else if (ImGui::BeginTable("##OarSubmodsTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+						ImGui::TableSetupColumn("子模组", ImGuiTableColumnFlags_WidthStretch, 0.36f);
+						ImGui::TableSetupColumn("优先级", ImGuiTableColumnFlags_WidthFixed, 56.0f);
+						ImGui::TableSetupColumn("动画数", ImGuiTableColumnFlags_WidthFixed, 56.0f);
+						ImGui::TableSetupColumn("条件联动", ImGuiTableColumnFlags_WidthFixed, 76.0f);
+						ImGui::TableHeadersRow();
+
+						for (const auto& sub : snap.OarSubmods) {
+							ImGui::TableNextRow();
+							ImGui::TableNextColumn();
+							ImGui::TextUnformatted(sub.DisplayName.c_str());
+							if (sub.DisplayName != sub.FolderName) {
+								ImGuiEx::Tooltip(sub.FolderName.c_str());
+							}
+							ImGui::TableNextColumn();
+							ImGui::Text("%d", sub.Priority);
+							ImGui::TableNextColumn();
+							ImGui::Text("%zu", sub.HkxCount);
+							ImGui::TableNextColumn();
+							if (sub.HasRuntimeCondition) {
+								ImGui::TextColored(
+									snap.AnimOverrideActive ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+									"%s",
+									snap.AnimOverrideActive ? "已启用" : "已暂停"
+								);
+							} else {
+								ImGui::TextColored(ImUtil::Colors::Warning, "未绑定");
+							}
+						}
+						ImGui::EndTable();
+					}
+					ImGui::TreePop();
+				}
+
+				// --- 2. Audio Override ---
+				ImGui::SeparatorText("2. 音频覆盖（Rexzilla 巨兽音效）");
+				bool audioChanged = false;
+				if (ImGuiEx::CheckBox("启用音频覆盖（Rexzilla 巨兽音效）", &ov.bEnableAudioOverride, TAudio)) {
+					audioChanged = true;
+				}
+				ImGui::BeginDisabled(!ov.bEnableAudioOverride);
+				audioChanged |= ImGuiEx::CheckBox("行走脚步##AudioWalk", &ov.bAudioWalkFootsteps, TAudioWalk);
+				ImGui::SameLine();
+				audioChanged |= ImGuiEx::CheckBox("轻/重踩踏##AudioStomp", &ov.bAudioStomps, TAudioStomp);
+				ImGui::SameLine();
+				audioChanged |= ImGuiEx::CheckBox("跳跃落地##AudioJump", &ov.bAudioJumpLands, TAudioJump);
+				audioChanged |= ImGuiEx::CheckBox("笑声/战吼##AudioLaugh", &ov.bAudioLaughs, TAudioLaugh);
+				ImGui::SameLine();
+				audioChanged |= ImGuiEx::CheckBox("成长/吞噬/喘息##AudioMoan", &ov.bAudioMoans, TAudioMoan);
+				ImGui::EndDisabled();
+				if (audioChanged) {
+					Ext::OverrideManager::SyncWithConfig(true);
+				}
+
+				ImGui::TextColored(
+					(snap.AudioPathVerified && snap.TotalActiveSndrs > 0) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+					"状态：%s",
+					snap.AudioStatusText.c_str()
+				);
+				ImGui::TextDisabled(
+					"独立音效库：Data/Sound/fx/GTS/Rexzilla/（已检测 %zu 个 WAV，覆盖 %zu / %zu 个 SNDR）",
+					snap.TotalRexWavFiles,
+					snap.TotalActiveSndrs,
+					snap.TotalManagedSndrs
+				);
+				if (ov.bEnableAudioOverride &&
+					((ov.bAudioLaughs && !Config::Audio.bLaughEnable) || (ov.bAudioMoans && !Config::Audio.bMoanEnable))) {
+					ImGui::TextColored(
+						ImUtil::Colors::Warning,
+						"提示：原版「音频」页当前未勾选笑声/喘息，勾选后即可听到巨兽吼声。"
+					);
+				}
+
+				const std::string audioTreeLabel = fmt::format(
+					"查看音频覆盖明细（{} / {} 个 SNDR 生效）##AudioDetailTree",
+					snap.TotalActiveSndrs,
+					snap.TotalManagedSndrs
+				);
+				if (ImGui::TreeNode(audioTreeLabel.c_str())) {
+					if (ImGui::BeginTable("##AudioGroupsTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+						ImGui::TableSetupColumn("分类", ImGuiTableColumnFlags_WidthStretch, 0.28f);
+						ImGui::TableSetupColumn("SNDR", ImGuiTableColumnFlags_WidthFixed, 68.0f);
+						ImGui::TableSetupColumn("WAV", ImGuiTableColumnFlags_WidthFixed, 46.0f);
+						ImGui::TableSetupColumn("当前状态", ImGuiTableColumnFlags_WidthFixed, 84.0f);
+						ImGui::TableHeadersRow();
+
+						for (const auto& g : snap.AudioGroups) {
+							ImGui::TableNextRow();
+							ImGui::TableNextColumn();
+							ImGui::TextUnformatted(g.DisplayName.c_str());
+							ImGuiEx::Tooltip(g.TargetSummary.c_str());
+							ImGui::TableNextColumn();
+							ImGui::Text("%zu/%zu", g.ActiveSndrs, g.TotalSndrs);
+							ImGui::TableNextColumn();
+							ImGui::Text("%zu", g.RexWavFiles);
+							ImGui::TableNextColumn();
+							if (g.ActiveSndrs > 0) {
+								ImGui::TextColored(ImUtil::Colors::OK, "Rexzilla");
+							} else if (g.ReadySndrs == 0) {
+								ImGui::TextColored(ImUtil::Colors::Warning, "缺少文件");
+							} else {
+								ImGui::TextDisabled("原版 GTS");
+							}
+						}
+						ImGui::EndTable();
+					}
+					ImGui::TreePop();
+				}
+
+				// --- 3. Female Restriction Unlock ---
+				ImGui::SeparatorText("3. 限制女性解除（男性全功能与骨骼兼容）");
+				bool unlockFemale = ov.bUnlockFemaleRestrictions && Config::General.bEnableMales;
+				if (ImGuiEx::CheckBox("启用限制女性解除", &unlockFemale, TFemale)) {
+					ov.bUnlockFemaleRestrictions = unlockFemale;
+					Config::General.bEnableMales = unlockFemale;
+					Ext::OverrideManager::SyncWithConfig(true);
+				}
+				ImGui::TextColored(
+					unlockFemale ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+					"状态：%s",
+					unlockFemale
+						? "已解除（已同步常规页「允许男性角色」，男性功能与骨骼回退全部生效）"
+						: "已关闭（恢复原版仅限女性限制与 3BA 骨骼硬性检查）"
+				);
+
+				if (ImGui::TreeNode("查看已解除的女性限制清单（8 项）##FemaleUnlockTree")) {
+					static constexpr std::array<std::pair<const char*, const char*>, 8> kUnlockedItems = {{
+						{ "全局男性开关 (bEnableMales)", "解锁随机成长、游戏模式、AI 行动、尺寸受击与速度判定" },
+						{ "动态骨骼碰撞 (DynamicCollisionController)", "男性玩家启用骨骼驱动碰撞，并兼容 L/R Calf 骨骼回退" },
+						{ "家具坐姿判定 (FurnitureAnimations)", "男性坐下/起身正常触发家具压制碰撞箱" },
+						{ "缓慢生长强化 (SlowGrow)", "男性施法可正常触发 320x 强化爆发与粒子特效" },
+						{ "语音 / 吼声 / SexLab (MoansLaughs)", "解除男性播放笑声、喘息及 SexLab 声线的性别拦截" },
+						{ "队友筛选 (FindFemaleTeammates)", "允许男性追随者被纳入 GTS 队友列表" },
+						{ "无 3BA 胸部骨骼回退 (Spine2 / Spine1)", "BoobCrush / Stomp_Under_FullBody / Proning / Heart / AttachPoint / LaunchActor" },
+						{ "无 3BA 臀部骨骼回退 (Pelvis)", "ButtCrush / Stomp_Under_Butt / Sneak_KneeCrush / Vore_Crawl" }
+					}};
+
+					for (const auto& [title, desc] : kUnlockedItems) {
+						ImGui::TextColored(
+							unlockFemale ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+							"[%s]",
+							unlockFemale ? "生效" : "关闭"
+						);
+						ImGui::SameLine();
+						ImGui::TextUnformatted(title);
+						ImGuiEx::Tooltip(desc);
+					}
+					ImGui::TreePop();
+				}
+
+				ImGui::Spacing();
+			}
+		}
 
 		ImUtil_Unique
 		{

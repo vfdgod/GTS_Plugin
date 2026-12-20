@@ -1,6 +1,7 @@
 #include "Managers/Collision/DynamicCollisionController.hpp"
 #include "Managers/Collision/DynamicCollisionUtils.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 namespace {
 
@@ -485,7 +486,7 @@ namespace GTS {
 							// ---- Lower Ring
 							{
 								std::vector<NiAVObject*> boneList = FindBones({CalfBoneRName, CalfBoneLName});
-								if (boneList.empty()) {
+								if (boneList.empty() && Ext::OverrideManager::IsFemaleUnlockActive()) {
 									boneList = FindBones({FallbackCalfBoneRName, FallbackCalfBoneLName});
 								}
 

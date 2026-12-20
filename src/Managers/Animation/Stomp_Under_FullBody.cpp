@@ -6,6 +6,7 @@
 #include "Managers/Input/InputManager.hpp"
 
 #include "Managers/Rumble.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 using namespace GTS;
 
@@ -92,7 +93,7 @@ namespace {
 			PerformBreastDamage(giant, BreastR03, BreastL03, "L Breast03", "R Breast03");
 		} else if (BreastL && BreastR) { // Non 3BB
 			PerformBreastDamage(giant, BreastR, BreastL, "NPC L Breast", "NPC R Breast");
-		} else if (auto Spine2 = find_node(giant, "NPC Spine2 [Spn2]")) { // Male / non-3BB fallback
+		} else if (auto Spine2 = Ext::OverrideManager::IsFemaleUnlockActive() ? find_node(giant, "NPC Spine2 [Spn2]") : nullptr) { // Male / non-3BB fallback
 			PerformBreastDamage(giant, Spine2, Spine2, "NPC Spine2 [Spn2]", "NPC Spine2 [Spn2]");
 		} else { // Notify user about skill issue
 			if (!BreastR) {

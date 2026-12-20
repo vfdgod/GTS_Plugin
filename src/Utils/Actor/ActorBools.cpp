@@ -7,6 +7,7 @@
 #include "Utils/Actor/ActorBools.hpp"
 #include "Config/Config.hpp"
 #include "Data/Persistent.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 namespace GTS {
 
@@ -191,7 +192,7 @@ namespace GTS {
 		if (AllowOverride) {
 			GTS_PROFILE_SCOPE("ActorUtils: IsFemale");
 
-			if (Config::General.bEnableMales) {
+			if (Config::General.bEnableMales && Ext::OverrideManager::IsFemaleUnlockActive()) {
 				return true;
 			}
 		}

@@ -1,6 +1,7 @@
 #include "Managers/Audio/AudioObtainer.hpp"
 #include "Managers/Audio/AudioParams.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 namespace GTS {
 
@@ -328,7 +329,7 @@ namespace GTS {
     }
 
     BSISoundDescriptor* GetJumpLandSounds(const int scale, bool UseHeelSet) {
-        if (UseHeelSet) {
+        if (UseHeelSet || Ext::OverrideManager::IsRexzillaJumpLandActive()) {
             //log::info("Obtaining High Heel jump Lands");
             return GetHHSound_JumpAlt(scale);
         } else {

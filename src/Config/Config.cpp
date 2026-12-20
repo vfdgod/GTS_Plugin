@@ -1,6 +1,7 @@
 #include "Config/Config.hpp"
 #include "Config/Util/SettingsOperations.hpp"
 #include "Extensions/Localization.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 namespace {
     std::string SanitizeFileNameComponent(std::string a_value) {
@@ -56,6 +57,7 @@ namespace GTS {
     bool Config::DeserializeStructsFromTOML() {
         const bool res = SettingsOperations::DeserializeAllStructsFromTOML(GetSingleton(), TomlData);
         L10n::SyncWithConfig();
+        Ext::OverrideManager::SyncWithConfig(true);
         return res;
     }
 
@@ -63,6 +65,7 @@ namespace GTS {
         SettingsOperations::ResetAllStructsToDefaults(GetSingleton());
         TomlData = toml::ordered_table();
         L10n::SyncWithConfig();
+        Ext::OverrideManager::SyncWithConfig(true);
     }
 
     bool Config::LoadSettings() {
@@ -215,6 +218,7 @@ namespace GTS {
     void Config::OnGameLoaded() {
         LoadSettings();
         L10n::SyncWithConfig();
+        Ext::OverrideManager::SyncWithConfig(true);
         spdlog::set_level(spdlog::level::from_str(Advanced.sLogLevel));
     }
 

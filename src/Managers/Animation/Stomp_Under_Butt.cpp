@@ -6,6 +6,7 @@
 #include "Managers/Input/InputManager.hpp"
 #include "Managers/Audio/Footstep.hpp"
 #include "Managers/Rumble.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 using namespace GTS;
 
@@ -121,20 +122,28 @@ namespace {
 
 				float shake_power = Rumble_ButtCrush_UnderStomp_ButtImpact/2 * dust * damage;
 
-				if (ThighL && ThighR) {
-					const std::string_view buttNodeR = ButtR ? "NPC R Butt" : "NPC Pelvis [Pelv]";
-					const std::string_view buttNodeL = ButtL ? "NPC L Butt" : "NPC Pelvis [Pelv]";
-					DoDamageAtPoint(giantref, Radius_UnderStomp_Butt_Impact, Damage_ButtCrush_Under_ButtImpact * damage, ThighL, 8, 0.35f, 0.925f, DamageSource::Booty);
-					DoDamageAtPoint(giantref, Radius_UnderStomp_Butt_Impact, Damage_ButtCrush_Under_ButtImpact * damage, ThighR, 8, 0.35f, 0.925f, DamageSource::Booty);
-					DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, buttNodeR);
-					DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, buttNodeL);
-					DoFootstepSound(giantref, 1.05f, FootEvent::Right, RNode);
-					DoLaunch(giantref, 1.65f * perk, 5.0f, FootEvent::Butt);
-					
-					
-					Rumbling::Once("Butt_L", giantref, shake_power * smt, 0.075f, buttNodeR, 0.0f);
-					Rumbling::Once("Butt_R", giantref, shake_power * smt, 0.075f, buttNodeL, 0.0f);
+				const bool allowButtFallback = Ext::OverrideManager::IsFemaleUnlockActive();
+				if ((ButtR && ButtL) || allowButtFallback) {
+					if (ThighL && ThighR) {
+						const std::string_view buttNodeR = ButtR ? "NPC R Butt" : "NPC Pelvis [Pelv]";
+						const std::string_view buttNodeL = ButtL ? "NPC L Butt" : "NPC Pelvis [Pelv]";
+						DoDamageAtPoint(giantref, Radius_UnderStomp_Butt_Impact, Damage_ButtCrush_Under_ButtImpact * damage, ThighL, 8, 0.35f, 0.925f, DamageSource::Booty);
+						DoDamageAtPoint(giantref, Radius_UnderStomp_Butt_Impact, Damage_ButtCrush_Under_ButtImpact * damage, ThighR, 8, 0.35f, 0.925f, DamageSource::Booty);
+						DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, buttNodeR);
+						DoDustExplosion(giantref, 1.45f * dust * damage, FootEvent::Butt, buttNodeL);
+						DoFootstepSound(giantref, 1.05f, FootEvent::Right, RNode);
+						DoLaunch(giantref, 1.65f * perk, 5.0f, FootEvent::Butt);
+						
+						
+						Rumbling::Once("Butt_L", giantref, shake_power * smt, 0.075f, buttNodeR, 0.0f);
+						Rumbling::Once("Butt_R", giantref, shake_power * smt, 0.075f, buttNodeL, 0.0f);
+					}
 				} else {
+					if (!ButtR) {
+						Notify("Error: Missing Butt Nodes"); // Will help people to troubleshoot it. Not everyone has 3BB/XPMS32 body.
+						Notify("Error: effects not inflicted");
+						Notify("install 3BBB/XP32 Skeleton");
+					}
 					if (!ThighL) {
 						Notify("Error: Missing Thigh Nodes");
 						Notify("Error: effects not inflicted");

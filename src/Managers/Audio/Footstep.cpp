@@ -1,6 +1,7 @@
 #include "Managers/Audio/Footstep.hpp"
 
 #include "Config/Config.hpp"
+#include "Extensions/OverrideManager.hpp"
 
 #include "Managers/Audio/AudioObtainer.hpp"
 #include "Managers/Audio/AudioParams.hpp"
@@ -269,7 +270,7 @@ namespace GTS {
 		const bool HasHeels = HighHeelManager::GetSingleton().IsWearingHH(giant);
 		const bool UseOtherHeelSet = Config::Audio.bUseOtherHighHeelSet;
 		
-		if (!UseOtherHeelSet || !HasHeels) {
+		if ((!UseOtherHeelSet || !HasHeels) && !Ext::OverrideManager::IsRexzillaStompActive()) {
 			float scale = get_visual_scale(giant);
 			float bonus = 1.0f;
 			
