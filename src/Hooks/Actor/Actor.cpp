@@ -182,14 +182,21 @@ namespace Hooks {
 				const auto& intfc = SKSE::GetTaskInterface();
 				//From my understanding skse tasks run as jobs on the main thread at the end of the frame.
 				//Which feels like the safest place to do this.
-				intfc->AddTask([actor] {
-					GTS_PROFILE_ENTRYPOINT_UNIQUE("Actor::Load3D::Task", ID);
-					//Moved this event dispatch here, The game events one runs before peristent data load
-					//plus it fires when an actor "unloads" as well.
-					if (State::InGame()) {
-						EventDispatcher::DoActorLoaded(actor);
-					}
-				});
+				const RE::ActorHandle handle = actor ? actor->CreateRefHandle() : RE::ActorHandle{};
+				if (handle) {
+					intfc->AddTask([handle] {
+						GTS_PROFILE_ENTRYPOINT_UNIQUE("Actor::Load3D::Task", ID);
+						//Moved this event dispatch here, The game events one runs before peristent data load
+						//plus it fires when an actor "unloads" as well.
+						if (State::InGame()) {
+							if (auto ref = handle.get()) {
+								if (Actor* resolved = ref.get(); resolved && resolved->Is3DLoaded()) {
+									EventDispatcher::DoActorLoaded(resolved);
+								}
+							}
+						}
+					});
+				}
 			}
 
 			return Res;

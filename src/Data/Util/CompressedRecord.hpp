@@ -71,6 +71,14 @@ namespace Serialization {
             if (type == ID) {
                 logger::trace("{}: Compressed string is being read", Uint32ToStr(ID));
                 if (version == ver) {
+                    constexpr uint32_t kHeaderBytes = sizeof(uint32_t) * 2;
+                    constexpr uint32_t kMaxRecordBytes = 64u * 1024u * 1024u;
+
+                    if (size < kHeaderBytes) {
+                        logger::error("{}: Record size {} too small for header", Uint32ToStr(ID), size);
+                        return;
+                    }
+
                     // Read the uncompressed string length
                     uint32_t uncompressedLength = 0;
                     if (!serializationInterface->ReadRecordData(&uncompressedLength, sizeof(uint32_t))) {
@@ -82,6 +90,25 @@ namespace Serialization {
                     uint32_t compressedLength = 0;
                     if (!serializationInterface->ReadRecordData(&compressedLength, sizeof(uint32_t))) {
                         logger::error("{}: Failed to read compressed length", Uint32ToStr(ID));
+                        return;
+                    }
+
+                    const uint32_t payloadSize = size - kHeaderBytes;
+                    if (compressedLength > payloadSize ||
+                        compressedLength > kMaxRecordBytes ||
+                        uncompressedLength > kMaxRecordBytes) {
+                        logger::error("{}: Invalid lengths (uncompressed={}, compressed={}, payload={})",
+                            Uint32ToStr(ID), uncompressedLength, compressedLength, payloadSize);
+                        return;
+                    }
+
+                    if (uncompressedLength == 0) {
+                        value.clear();
+                        return;
+                    }
+                    if (compressedLength == 0) {
+                        logger::error("{}: Non-empty uncompressed length {} with zero compressed bytes",
+                            Uint32ToStr(ID), uncompressedLength);
                         return;
                     }
 

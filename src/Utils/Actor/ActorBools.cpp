@@ -28,11 +28,13 @@ namespace GTS {
 			return 1.0f;
 		}
 		if (giant->IsPlayerRef()) {
-			return std::clamp(Config::Extensions.PlayerTinyCalamity.fPowerLevel, 1.0f, 3.0f);
+			const float p = Config::Extensions.PlayerTinyCalamity.fPowerLevel;
+			return std::isfinite(p) ? std::clamp(p, 1.0f, 3.0f) : 1.0f;
 		}
 		if (IsTeammate(giant)) {
 			if (const auto data = Persistent::GetActorData(giant)) {
-				return std::clamp(data->fTinyCalamitySimulationPowerLevel, 1.0f, 3.0f);
+				const float p = data->fTinyCalamitySimulationPowerLevel;
+				return std::isfinite(p) ? std::clamp(p, 1.0f, 3.0f) : 1.0f;
 			}
 		}
 		return 1.0f;

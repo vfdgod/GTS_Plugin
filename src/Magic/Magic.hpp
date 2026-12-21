@@ -20,6 +20,7 @@ namespace GTS {
 		[[nodiscard]] bool IsFinished() const;
 
 		void Poll();
+		void ForceFinishDetached();
 		void Dispel() const;
 
 		Magic(ActiveEffect* effect);
@@ -39,6 +40,8 @@ namespace GTS {
 		State state = State::Init;
 		Actor* target = nullptr;
 		Actor* caster = nullptr;
+		ActorHandle targetHandle = {};
+		ActorHandle casterHandle = {};
 		ActiveEffect* activeEffect = nullptr;
 		EffectSetting* effectSetting = nullptr;
 		bool dual_casted = false;
@@ -73,7 +76,7 @@ namespace GTS {
 		virtual void Reset() override;
 		virtual void DataReady() override;
 
-		static void ProcessActiveEffects(Actor* a_actor);
+		static void ProcessActiveEffects(Actor* a_actor, absl::flat_hash_set<ActiveEffect*>* a_liveEffects = nullptr);
 
 		template<class MagicCls>
 		static void RegisterMagic(const std::string_view& a_tag) {

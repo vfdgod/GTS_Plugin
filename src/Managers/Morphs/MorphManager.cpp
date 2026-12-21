@@ -74,12 +74,12 @@ namespace GTS {
 		}
 
 		// Update breasts morph
-		const float breastsDiff = std::abs(persistentData->fBreastsScale - transientData->CurrentBreastsScale);
-		if (breastsDiff > EPS) {
+		const float breastsDiff = persistentData->fBreastsScale - transientData->CurrentBreastsScale;
+		if (std::abs(breastsDiff) > EPS) {
 			const float increment = (transientData->BreastsTransitionTime > 0.0f)
 				? (breastsDiff / transientData->BreastsTransitionTime) * deltaTime
 				: breastsDiff; // Instant if time is 0
-			if (breastsDiff <= std::abs(increment)) {
+			if (std::abs(breastsDiff) <= std::abs(increment)) {
 				transientData->CurrentBreastsScale = persistentData->fBreastsScale;
 			}
 			else {

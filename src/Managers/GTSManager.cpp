@@ -16,6 +16,7 @@
 #include "Config/Config.hpp"
 #include "Extensions/ShrinkPostProcess.hpp"
 #include "Extensions/ShrinkRecall.hpp"
+#include "Extensions/StompAssist.hpp"
 
 #include "Hooks/Other/Values.hpp"
 
@@ -439,7 +440,19 @@ void GTSManager::Update() {
 	}
 }
 
+void GTSManager::Reset() {
+	Ext::ShrinkRecall::Reset();
+	Ext::ResetStompAssist();
+}
+
+void GTSManager::OnGameRevert() {
+	Ext::ShrinkRecall::Reset();
+	Ext::ResetStompAssist();
+}
+
 void GTSManager::OnGameLoaded() {
+	Ext::ShrinkRecall::Reset();
+	Ext::ResetStompAssist();
 
 	//Fix Animations And Camera
 	for (auto giant : find_actors()) {

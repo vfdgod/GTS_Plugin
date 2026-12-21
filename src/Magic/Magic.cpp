@@ -45,10 +45,16 @@ namespace GTS {
 			if (MagicTarget* m_target = this->activeEffect->target) {
 				if (m_target->MagicTargetIsActor()) {
 					this->target = skyrim_cast<Actor*>(m_target);
+					if (this->target) {
+						this->targetHandle = this->target->CreateRefHandle();
+					}
 				}
 			}
 			if (this->activeEffect->caster) {
 				this->caster = this->activeEffect->caster.get().get();
+				if (this->caster) {
+					this->casterHandle = this->caster->CreateRefHandle();
+				}
 			}
 			this->hasDuration = this->HasDuration();
 		}
@@ -94,12 +100,20 @@ namespace GTS {
 				break;
 			}
 			case State::Update: {
+				if (!this->activeEffect) {
+					this->state = State::Finish;
+					break;
+				}
+				const bool dispelledOrExpired = (this->activeEffect->flags & ActiveEffect::Flag::kDispelled)
+				    || (this->hasDuration && (this->activeEffect->elapsedSeconds >= this->activeEffect->duration));
 				if (this->activeEffect->flags & ActiveEffect::Flag::kInactive) {
+					if (dispelledOrExpired) {
+						this->state = State::Finish;
+					}
 					break;
 				}
 				this->OnUpdate();
-				if ((this->activeEffect->flags & ActiveEffect::Flag::kDispelled)
-				    || (this->hasDuration && (this->activeEffect->elapsedSeconds >= this->activeEffect->duration))) {
+				if (dispelledOrExpired) {
 					this->state = State::Finish;
 				}
 				break;
@@ -113,6 +127,16 @@ namespace GTS {
 				break;
 			}
 		}
+	}
+
+	void Magic::ForceFinishDetached() {
+		this->activeEffect = nullptr;
+		this->target = this->targetHandle ? this->targetHandle.get().get() : nullptr;
+		this->caster = this->casterHandle ? this->casterHandle.get().get() : nullptr;
+		if (this->state == State::Update || this->state == State::Finish) {
+			this->OnFinish();
+		}
+		this->state = State::CleanUp;
 	}
 
 	Actor* Magic::GetTarget() const {
@@ -154,7 +178,7 @@ namespace GTS {
 		return this->dual_casted;
 	}
 
-	void MagicManager::ProcessActiveEffects(Actor* a_actor) {
+	void MagicManager::ProcessActiveEffects(Actor* a_actor, absl::flat_hash_set<ActiveEffect*>* a_liveEffects) {
 		BSSimpleList<ActiveEffect*>* effect_list = a_actor->AsMagicTarget()->GetActiveEffectList();
 
 		if (!effect_list) {
@@ -162,7 +186,13 @@ namespace GTS {
 		}
 
 		for (ActiveEffect* effect : (*effect_list)) {
+			if (!effect) {
+				continue;
+			}
 			numberOfEffects += 1;
+			if (a_liveEffects) {
+				a_liveEffects->insert(effect);
+			}
 			if (!active_effects.contains(effect)) {
 				EffectSetting* base_spell = effect->GetBaseObject();
 				auto factorySearch = factories.find(base_spell);
@@ -183,12 +213,19 @@ namespace GTS {
 
 	void MagicManager::Update() {
 
+		absl::flat_hash_set<ActiveEffect*> liveEffects;
+		liveEffects.reserve(active_effects.size() + 16);
+
 		for (const auto& actor: find_actors()) {
-			ProcessActiveEffects(actor);
+			ProcessActiveEffects(actor, &liveEffects);
 		}
 
 		std::erase_if(active_effects, [&](auto& kv) {
 			numberOfOurEffects += 1;
+			if (!liveEffects.contains(kv.first)) {
+				kv.second->ForceFinishDetached();
+				return true;
+			}
 			kv.second->Poll();
 			return kv.second->IsFinished();
 		});

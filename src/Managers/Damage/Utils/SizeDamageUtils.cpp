@@ -167,7 +167,7 @@ namespace GTS {
 	float GetBaseCrushThreshold() {
 		const auto& cfg = Config::Extensions.CrushThreshold;
 		if (cfg.bEnable) {
-			return std::clamp(cfg.fBaseSizeDiff, 0.5f, 100.0f);
+			return std::isfinite(cfg.fBaseSizeDiff) ? std::clamp(cfg.fBaseSizeDiff, 0.5f, 100.0f) : Action_Crush;
 		}
 		return Action_Crush;
 	}

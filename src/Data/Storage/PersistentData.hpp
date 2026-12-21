@@ -67,6 +67,10 @@ namespace GTS {
 		uint8_t iSizeLimitOverrideMode = 0;
 		float fSizeLimitOverrideValue = 1.0f;
 
+		// Persisted pre-clamp scale for SizeLimitRules auto-restore across save/load
+		float fSizeOverrideRestoreTargetScale = 0.0f;
+		bool bSizeOverrideRestoreActive = false;
+
 		/*
 		//These two should trigger a hash colission
 		int costarring;  

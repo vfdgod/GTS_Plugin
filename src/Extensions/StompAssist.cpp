@@ -123,14 +123,19 @@ namespace GTS::Ext {
             );
         }
 
+        float SafeFiniteFloat(float a_value, float a_default) {
+            return std::isfinite(a_value) ? a_value : a_default;
+        }
+
         std::vector<StompAssistTarget> CollectTargets(Actor* a_giant, const NiPoint3& a_footPosition) {
             std::vector<StompAssistTarget> targets;
             const auto& cfg = Config::Extensions.StompAssist;
             constexpr float SEARCH_RADIUS_MULT = 1.6f;
             const float giantScale = get_visual_scale(a_giant);
-            const float maxDistance = std::max(0.0f, cfg.fSearchRadius) * SEARCH_RADIUS_MULT * giantScale;
+            const float searchRadius = std::max(0.0f, SafeFiniteFloat(cfg.fSearchRadius, 36.0f));
+            const float maxDistance = searchRadius * SEARCH_RADIUS_MULT * giantScale;
             const float maxDistanceSquared = maxDistance * maxDistance;
-            const float sizeThreshold = std::max(1.0f, cfg.fSizeThreshold);
+            const float sizeThreshold = std::max(1.0f, SafeFiniteFloat(cfg.fSizeThreshold, 3.5f));
             const NiPoint3 giantPosition = a_giant->GetPosition();
 
             for (auto tiny : find_actors()) {
@@ -222,6 +227,11 @@ namespace GTS::Ext {
 
     }
 
+    void ResetStompAssist() {
+        std::scoped_lock lock(g_stompAssistLock);
+        g_stompAssistEntries.clear();
+    }
+
     bool IsStompAssistActive(Actor* a_actor) {
         return a_actor && IsAssistedAny(a_actor->formID);
     }
@@ -231,11 +241,12 @@ namespace GTS::Ext {
             return 0.0f;
         }
         constexpr float SEARCH_RADIUS_MULT = 1.6f;
-        return std::max(0.0f, Config::Extensions.StompAssist.fSearchRadius) * SEARCH_RADIUS_MULT * get_visual_scale(a_giant);
+        const float searchRadius = std::max(0.0f, SafeFiniteFloat(Config::Extensions.StompAssist.fSearchRadius, 36.0f));
+        return searchRadius * SEARCH_RADIUS_MULT * get_visual_scale(a_giant);
     }
 
     float GetStompAssistSizeThreshold() {
-        return std::max(1.0f, Config::Extensions.StompAssist.fSizeThreshold);
+        return std::max(1.0f, SafeFiniteFloat(Config::Extensions.StompAssist.fSizeThreshold, 3.5f));
     }
 
     void TryStompAssist(Actor* a_giant, bool a_right, StompAssistAction a_action, Actor* a_preferredTarget) {
@@ -255,7 +266,7 @@ namespace GTS::Ext {
             return;
         }
 
-        const float duration = std::clamp(cfg.fDuration, 0.2f, 2.0f);
+        const float duration = std::clamp(SafeFiniteFloat(cfg.fDuration, 1.0f), 0.2f, 2.0f);
 
         if (a_preferredTarget) {
             const auto transient = Transient::GetActorData(a_preferredTarget);

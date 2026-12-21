@@ -148,7 +148,7 @@ namespace GTS {
 		}
 
 		if (TinyCalamityAttributeBoostActive(tiny)) {
-			TinyScale += 1.50f * GetCalamityPowerLevel(tiny);
+			TinyScale += 1.50f * GetCalamityCorePowerLevel(tiny);
 		}
 
 		float Difference = GiantScale / TinyScale;

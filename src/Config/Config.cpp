@@ -57,7 +57,7 @@ namespace GTS {
 
     bool Config::DeserializeStructsFromTOML() {
         const bool res = SettingsOperations::DeserializeAllStructsFromTOML(GetSingleton(), TomlData);
-        Ext::NormalizeSizeLimitRules();
+        Ext::SanitizeExtensionSettings();
         L10n::SyncWithConfig();
         Ext::OverrideManager::SyncWithConfig(true);
         return res;
@@ -66,7 +66,7 @@ namespace GTS {
     void Config::ResetToDefaults() {
         SettingsOperations::ResetAllStructsToDefaults(GetSingleton());
         TomlData = toml::ordered_table();
-        Ext::NormalizeSizeLimitRules();
+        Ext::SanitizeExtensionSettings();
         L10n::SyncWithConfig();
         Ext::OverrideManager::SyncWithConfig(true);
     }

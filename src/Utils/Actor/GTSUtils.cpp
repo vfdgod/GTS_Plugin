@@ -899,7 +899,7 @@ namespace GTS {
 			if (!perk_check || TinyCalamityHasRefresh(actor)) {
 				auto transient = Transient::GetActorData(actor);
 				if (transient) {
-					transient->SMTBonusDuration += duration / GetCalamityPowerLevelScaled(actor, 0.5f);
+					transient->SMTBonusDuration += duration / GetCalamityCorePowerLevelScaled(actor, 0.5f);
 					//log::info("Adding perk duration");
 				}
 			}
@@ -1137,13 +1137,15 @@ namespace GTS {
 		});
 	}
 
-	static float GetEffectiveCalamityPowerLevel(Actor* giant) {
-		if (!TinyCalamityActive(giant)) {
+	static float GetEffectiveCalamityPowerLevel(Actor* giant, bool requireActionBoost) {
+		const bool active = requireActionBoost ? TinyCalamityActive(giant) : TinyCalamityCoreActive(giant);
+		if (!active) {
 			return 1.0f;
 		}
 		if (HasRealTinyCalamity(giant)) {
 			if (auto TranData = Transient::GetActorData(giant)) { // Should save fps a bit compared to checking MGEF
-				return std::clamp(TranData->TinyCalamity_PowerLevel, 1.0f, 3.0f);
+				const float p = TranData->TinyCalamity_PowerLevel;
+				return std::isfinite(p) ? std::clamp(p, 1.0f, 3.0f) : 1.0f;
 			}
 			return 1.0f;
 		}
@@ -1152,17 +1154,27 @@ namespace GTS {
 
 	float GetCalamityPowerLevel(Actor* giant, float mult) {
 		if (!TinyCalamityActive(giant)) return 1.0f;
-		return GetEffectiveCalamityPowerLevel(giant) * mult;
+		return GetEffectiveCalamityPowerLevel(giant, true) * mult;
 	}
 
 	float GetCalamityPowerLevelScaled(Actor* giant, float mult) {
 		if (!TinyCalamityActive(giant)) return 1.0f;
-		return 1.0f + (GetEffectiveCalamityPowerLevel(giant) - 1.0f) * mult;
+		return 1.0f + (GetEffectiveCalamityPowerLevel(giant, true) - 1.0f) * mult;
+	}
+
+	float GetCalamityCorePowerLevel(Actor* giant, float mult) {
+		if (!TinyCalamityCoreActive(giant)) return 1.0f;
+		return GetEffectiveCalamityPowerLevel(giant, false) * mult;
+	}
+
+	float GetCalamityCorePowerLevelScaled(Actor* giant, float mult) {
+		if (!TinyCalamityCoreActive(giant)) return 1.0f;
+		return 1.0f + (GetEffectiveCalamityPowerLevel(giant, false) - 1.0f) * mult;
 	}
 
 	void SetCalamityPowerLevel(Actor* giant, float power) {
 		if (auto TranData = Transient::GetActorData(giant)) { // Should save fps a bit compared to checking MGEF
-			TranData->TinyCalamity_PowerLevel = std::clamp(power, 1.0f, 3.0f);
+			TranData->TinyCalamity_PowerLevel = std::isfinite(power) ? std::clamp(power, 1.0f, 3.0f) : 1.0f;
 		}
 	}
 }

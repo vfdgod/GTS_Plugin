@@ -43,15 +43,21 @@ namespace {
 		bool CurrentlyRex = false;
 	};
 
+	struct DescriptorLookupEntry {
+		AudioGroupKind Group = AudioGroupKind::kWalk;
+		size_t EntryIndex = 0;
+	};
+
 	std::mutex g_stateMutex;
 	std::atomic<bool> g_animOverrideActive{ true };
 	std::atomic<bool> g_customAnimOverrideActive{ false };
 	std::atomic<bool> g_femaleUnlockActive{ true };
 	std::atomic<bool> g_rexzillaStompActive{ false };
 	std::atomic<bool> g_rexzillaJumpLandActive{ false };
-	std::array<std::atomic<bool>, static_cast<size_t>(AudioGroupKind::kTotal)> g_groupRexActive{};
 	std::atomic<bool> g_descriptorMapReady{ false };
-	absl::flat_hash_map<const RE::BSISoundDescriptor*, AudioGroupKind> g_descriptorGroupMap;
+	std::unique_ptr<std::atomic<bool>[]> g_entryRexActive;
+	size_t g_entryRexActiveCount = 0;
+	absl::flat_hash_map<const RE::BSISoundDescriptor*, DescriptorLookupEntry> g_descriptorGroupMap;
 
 	struct MixerCategorySlot {
 		RE::BGSSoundCategory* Category = nullptr;
@@ -521,9 +527,12 @@ namespace {
 		size_t totalActive = 0;
 		size_t totalReady = 0;
 
-		std::array<size_t, static_cast<size_t>(AudioGroupKind::kTotal)> activeByGroup{};
-		for (auto& entry : g_managedSndrs) {
+		for (size_t idx = 0; idx < g_managedSndrs.size(); ++idx) {
+			auto& entry = g_managedSndrs[idx];
 			if (!entry.Def || entry.OriginalIDs.empty()) {
+				if (idx < g_entryRexActiveCount && g_entryRexActive) {
+					g_entryRexActive[idx].store(false, std::memory_order_relaxed);
+				}
 				continue;
 			}
 			if (!entry.RexIDs.empty()) {
@@ -553,9 +562,12 @@ namespace {
 				}
 			}
 
+			if (idx < g_entryRexActiveCount && g_entryRexActive) {
+				g_entryRexActive[idx].store(entry.CurrentlyRex, std::memory_order_relaxed);
+			}
+
 			if (entry.CurrentlyRex) {
 				++totalActive;
-				++activeByGroup[static_cast<size_t>(entry.Group)];
 				if (entry.Group == AudioGroupKind::kStomp) {
 					++stompActive;
 				} else if (entry.Group == AudioGroupKind::kJumpLand) {
@@ -564,9 +576,6 @@ namespace {
 			}
 		}
 
-		for (size_t i = 0; i < g_groupRexActive.size(); ++i) {
-			g_groupRexActive[i].store(activeByGroup[i] > 0, std::memory_order_relaxed);
-		}
 		g_rexzillaStompActive.store(stompActive > 0, std::memory_order_relaxed);
 		g_rexzillaJumpLandActive.store(jumpActive > 0, std::memory_order_relaxed);
 
@@ -843,6 +852,8 @@ namespace GTS::Ext::OverrideManager {
 		g_managedSndrs.clear();
 		g_descriptorMapReady.store(false, std::memory_order_release);
 		g_descriptorGroupMap.clear();
+		g_entryRexActive.reset();
+		g_entryRexActiveCount = 0;
 		auto* dh = RE::TESDataHandler::GetSingleton();
 		if (dh) {
 			g_managedSndrs.reserve(std::size(kManagedSndrs));
@@ -852,6 +863,7 @@ namespace GTS::Ext::OverrideManager {
 				if (!form || !def || def->soundFiles.empty()) {
 					continue;
 				}
+				const size_t entryIndex = g_managedSndrs.size();
 				ManagedSndrEntry entry;
 				entry.LocalFormID = spec.LocalFormID;
 				entry.Group = spec.Group;
@@ -862,9 +874,17 @@ namespace GTS::Ext::OverrideManager {
 				for (const auto& sf : def->soundFiles) {
 					entry.OriginalIDs.push_back(sf);
 				}
-				g_descriptorGroupMap.emplace(static_cast<const RE::BSISoundDescriptor*>(def), spec.Group);
-				g_descriptorGroupMap.emplace(static_cast<const RE::BSISoundDescriptor*>(form), spec.Group);
+				const DescriptorLookupEntry lookup{ spec.Group, entryIndex };
+				g_descriptorGroupMap.emplace(static_cast<const RE::BSISoundDescriptor*>(def), lookup);
+				g_descriptorGroupMap.emplace(static_cast<const RE::BSISoundDescriptor*>(form), lookup);
 				g_managedSndrs.push_back(std::move(entry));
+			}
+			g_entryRexActiveCount = g_managedSndrs.size();
+			if (g_entryRexActiveCount > 0) {
+				g_entryRexActive = std::make_unique<std::atomic<bool>[]>(g_entryRexActiveCount);
+				for (size_t i = 0; i < g_entryRexActiveCount; ++i) {
+					g_entryRexActive[i].store(false, std::memory_order_relaxed);
+				}
 			}
 			InitGameAudioMixerLocked(dh);
 		}
@@ -1049,21 +1069,22 @@ namespace GTS::Ext::OverrideManager {
 	}
 
 	float GetDescriptorVolumeMultiplier(const RE::BSISoundDescriptor* a_desc) noexcept {
-		if (!a_desc || !g_descriptorMapReady.load(std::memory_order_acquire)) {
+		if (!a_desc || !g_descriptorMapReady.load(std::memory_order_acquire) || !g_entryRexActive) {
 			return 1.0f;
 		}
 		const auto it = g_descriptorGroupMap.find(a_desc);
 		if (it == g_descriptorGroupMap.end()) {
 			return 1.0f;
 		}
-		const size_t gi = static_cast<size_t>(it->second);
-		if (gi >= g_groupRexActive.size() || !g_groupRexActive[gi].load(std::memory_order_relaxed)) {
+		const auto& lookup = it->second;
+		if (lookup.EntryIndex >= g_entryRexActiveCount ||
+			!g_entryRexActive[lookup.EntryIndex].load(std::memory_order_relaxed)) {
 			return 1.0f;
 		}
 
 		const auto& vol = Config::Extensions.AudioVolumes;
 		float groupGain = 1.0f;
-		switch (it->second) {
+		switch (lookup.Group) {
 			case AudioGroupKind::kWalk:     groupGain = vol.fWalkGain;     break;
 			case AudioGroupKind::kStomp:    groupGain = vol.fStompGain;    break;
 			case AudioGroupKind::kJumpLand: groupGain = vol.fJumpLandGain; break;
@@ -1071,7 +1092,9 @@ namespace GTS::Ext::OverrideManager {
 			case AudioGroupKind::kMoan:     groupGain = vol.fMoanGain;     break;
 			default: break;
 		}
-		return std::clamp(vol.fMasterGain, 0.0f, 3.0f) * std::clamp(groupGain, 0.0f, 3.0f);
+		const float master = std::isfinite(vol.fMasterGain) ? std::clamp(vol.fMasterGain, 0.0f, 3.0f) : 1.0f;
+		const float group = std::isfinite(groupGain) ? std::clamp(groupGain, 0.0f, 3.0f) : 1.0f;
+		return master * group;
 	}
 
 	std::shared_ptr<const OverrideSnapshot> GetSnapshot() {

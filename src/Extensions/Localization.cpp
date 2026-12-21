@@ -256,17 +256,19 @@ namespace GTS::L10n {
                 return true;
             } catch (const toml::exception& e) {
                 logger::error("L10n: Failed to parse {}: {}", filePath.string(), e.what());
+                next->status = std::string("Parse error: ") + e.what();
                 std::unique_lock lock(g_mutex);
-                if (g_storage) {
-                    g_storage->status = std::string("Parse error: ") + e.what();
-                }
+                g_retired.push_back(std::move(g_storage));
+                g_storage = std::move(next);
+                g_hasEntries.store(false, std::memory_order_release);
                 return false;
             } catch (const std::exception& e) {
                 logger::error("L10n: Exception loading {}: {}", filePath.string(), e.what());
+                next->status = std::string("Error: ") + e.what();
                 std::unique_lock lock(g_mutex);
-                if (g_storage) {
-                    g_storage->status = std::string("Error: ") + e.what();
-                }
+                g_retired.push_back(std::move(g_storage));
+                g_storage = std::move(next);
+                g_hasEntries.store(false, std::memory_order_release);
                 return false;
             }
         }

@@ -50,7 +50,7 @@ namespace GTS {
 
 		if (a_Giant && !a_Giant->IsPlayerRef() && IsHumanoid(a_Giant)) {
 
-			if (Config::Extensions.SizeLimit.bFollowersGTOnly) {
+			if (Config::Extensions.SizeLimit.bFollowersGTOnly && IsTeammate(a_Giant)) {
 				Ext::SetAttacksDisabled(a_Giant, false);
 				return;
 			}

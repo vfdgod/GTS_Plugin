@@ -231,6 +231,13 @@ namespace GTS::Ext {
             return a_actor && !a_actor->IsPlayerRef();
         }
 
+        float SanitizeFiniteClamp(float a_value, float a_default, float a_min, float a_max) {
+            if (!std::isfinite(a_value)) {
+                return a_default;
+            }
+            return std::clamp(a_value, a_min, a_max);
+        }
+
         bool ResolvePerActorPersistentOverride(Actor* a_actor, ResolvedSizeLimitRule& a_out) {
             if (!a_actor || Config::Balance.bBalanceMode) {
                 return false;
@@ -246,7 +253,7 @@ namespace GTS::Ext {
                 a_out.LockToNatural = false;
                 a_out.AllowTemporaryBonuses = AllowFixedLimitTemporaryBonuses(a_actor);
                 a_out.FromActorOverride = true;
-                a_out.OverrideLimit = std::clamp(data->fSizeLimitOverrideValue, kSizeOverrideMin, kSizeOverrideMax);
+                a_out.OverrideLimit = SanitizeFiniteClamp(data->fSizeLimitOverrideValue, SIZE_RULE_DEFAULT_FIXED_LIMIT, kSizeOverrideMin, kSizeOverrideMax);
                 return true;
             }
             if (mode == LActorSizeLimitOverrideMode_t::kUnlimited) {
@@ -344,11 +351,51 @@ namespace GTS::Ext {
         if (!magic_enum::enum_cast<LActionFitThresholdMode_t>(limitCfg.sActionFitThresholdMode).has_value()) {
             limitCfg.sActionFitThresholdMode = EnumName(LActionFitThresholdMode_t::kVoreGrab);
         }
-        limitCfg.fActionFitExtraShrink = std::clamp(limitCfg.fActionFitExtraShrink, 0.0f, ACTION_FIT_EXTRA_SHRINK_MAX);
+        limitCfg.fActionFitExtraShrink = SanitizeFiniteClamp(limitCfg.fActionFitExtraShrink, 0.0f, 0.0f, ACTION_FIT_EXTRA_SHRINK_MAX);
         for (auto& rule : limitCfg.Rules) {
             NormalizeSizeLimitRule(rule);
         }
         InvalidateSizeLimitRulesCache();
+    }
+
+    void SanitizeExtensionSettings() {
+        auto& ext = Config::Extensions;
+
+        ext.PlayerTinyCalamity.fPowerLevel = SanitizeFiniteClamp(ext.PlayerTinyCalamity.fPowerLevel, 1.0f, 1.0f, 3.0f);
+
+        ext.StompAssist.fDuration = SanitizeFiniteClamp(ext.StompAssist.fDuration, 1.0f, 0.2f, 2.0f);
+        ext.StompAssist.fSearchRadius = SanitizeFiniteClamp(ext.StompAssist.fSearchRadius, 36.0f, 8.0f, 250.0f);
+        ext.StompAssist.fSizeThreshold = SanitizeFiniteClamp(ext.StompAssist.fSizeThreshold, 3.5f, 1.5f, 20.0f);
+
+        ext.FootActionDamageLimit.fMaxHealthPercent = SanitizeFiniteClamp(ext.FootActionDamageLimit.fMaxHealthPercent, 45.0f, 1.0f, 100.0f);
+
+        ext.ShrinkRecall.fSearchRadius = SanitizeFiniteClamp(ext.ShrinkRecall.fSearchRadius, 3000.0f, 250.0f, 20000.0f);
+        ext.ShrinkRecall.fPlayerDistance = SanitizeFiniteClamp(ext.ShrinkRecall.fPlayerDistance, 170.0f, 25.0f, 2000.0f);
+        ext.ShrinkRecall.fActorSpacing = SanitizeFiniteClamp(ext.ShrinkRecall.fActorSpacing, 110.0f, 40.0f, 1000.0f);
+        ext.ShrinkRecall.fPauseDuration = SanitizeFiniteClamp(ext.ShrinkRecall.fPauseDuration, 1.5f, 0.0f, 10.0f);
+        ext.ShrinkRecall.fAutoInterval = SanitizeFiniteClamp(ext.ShrinkRecall.fAutoInterval, 30.0f, 1.0f, 600.0f);
+        ext.ShrinkRecall.fNotifyInterval = SanitizeFiniteClamp(ext.ShrinkRecall.fNotifyInterval, 30.0f, 1.0f, 600.0f);
+
+        ext.AudioVolumes.fMasterGain = SanitizeFiniteClamp(ext.AudioVolumes.fMasterGain, 1.50f, 0.0f, 3.0f);
+        ext.AudioVolumes.fWalkGain = SanitizeFiniteClamp(ext.AudioVolumes.fWalkGain, 1.00f, 0.0f, 3.0f);
+        ext.AudioVolumes.fStompGain = SanitizeFiniteClamp(ext.AudioVolumes.fStompGain, 1.00f, 0.0f, 3.0f);
+        ext.AudioVolumes.fJumpLandGain = SanitizeFiniteClamp(ext.AudioVolumes.fJumpLandGain, 1.00f, 0.0f, 3.0f);
+        ext.AudioVolumes.fLaughGain = SanitizeFiniteClamp(ext.AudioVolumes.fLaughGain, 1.50f, 0.0f, 3.0f);
+        ext.AudioVolumes.fMoanGain = SanitizeFiniteClamp(ext.AudioVolumes.fMoanGain, 1.50f, 0.0f, 3.0f);
+
+        ext.GameAudioMixer.fMusic = SanitizeFiniteClamp(ext.GameAudioMixer.fMusic, 0.50f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fAmbient = SanitizeFiniteClamp(ext.GameAudioMixer.fAmbient, 0.60f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fVoiceNPC = SanitizeFiniteClamp(ext.GameAudioMixer.fVoiceNPC, 0.80f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fGameSFX = SanitizeFiniteClamp(ext.GameAudioMixer.fGameSFX, 0.80f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fGameFootsteps = SanitizeFiniteClamp(ext.GameAudioMixer.fGameFootsteps, 0.80f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fGTSFootsteps = SanitizeFiniteClamp(ext.GameAudioMixer.fGTSFootsteps, 1.00f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fGTSFootstepEffects = SanitizeFiniteClamp(ext.GameAudioMixer.fGTSFootstepEffects, 1.00f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fGTSVoice = SanitizeFiniteClamp(ext.GameAudioMixer.fGTSVoice, 1.00f, 0.0f, 1.0f);
+        ext.GameAudioMixer.fGTSEffects = SanitizeFiniteClamp(ext.GameAudioMixer.fGTSEffects, 1.00f, 0.0f, 1.0f);
+
+        ext.CrushThreshold.fBaseSizeDiff = SanitizeFiniteClamp(ext.CrushThreshold.fBaseSizeDiff, 10.0f, 0.5f, 100.0f);
+
+        NormalizeSizeLimitRules();
     }
 
     void InvalidateSizeLimitRulesCache() {
@@ -411,7 +458,7 @@ namespace GTS::Ext {
         }
 
         const float cappedBase = std::clamp(rawLimit, kSizeOverrideMin, naturalCap);
-        const float extraShrink = std::clamp(Config::Extensions.SizeLimit.fActionFitExtraShrink, 0.0f, ACTION_FIT_EXTRA_SHRINK_MAX);
+        const float extraShrink = SanitizeFiniteClamp(Config::Extensions.SizeLimit.fActionFitExtraShrink, 0.0f, 0.0f, ACTION_FIT_EXTRA_SHRINK_MAX);
         return std::clamp(cappedBase - extraShrink, kSizeOverrideMin, naturalCap);
     }
 
@@ -530,13 +577,37 @@ namespace GTS::Ext {
         if (!a_actor || !a_transient) {
             return;
         }
+        auto* persistent = Persistent::GetActorData(a_actor);
+
+        auto clearRestoreState = [&]() {
+            a_transient->SizeOverrideRestoreTargetScale = 0.0f;
+            a_transient->SizeOverrideRestoreActive = false;
+            if (persistent) {
+                persistent->fSizeOverrideRestoreTargetScale = 0.0f;
+                persistent->bSizeOverrideRestoreActive = false;
+            }
+        };
+
+        // Sync transient mirror from persisted co-save restore state after save load.
+        if (persistent) {
+            if (!std::isfinite(persistent->fSizeOverrideRestoreTargetScale) || persistent->fSizeOverrideRestoreTargetScale < kSizeOverrideMin) {
+                persistent->fSizeOverrideRestoreTargetScale = 0.0f;
+                persistent->bSizeOverrideRestoreActive = false;
+            }
+            if (persistent->bSizeOverrideRestoreActive) {
+                a_transient->SizeOverrideRestoreActive = true;
+                a_transient->SizeOverrideRestoreTargetScale = std::max(
+                    a_transient->SizeOverrideRestoreTargetScale,
+                    std::clamp(persistent->fSizeOverrideRestoreTargetScale, kSizeOverrideMin, kSizeOverrideMax)
+                );
+            }
+        }
 
         // Never auto-inflate dead corpses when combat-only rules drop off.
         if (a_actor->IsDead()) {
             a_transient->SizeOverrideLastRawLimit = 0.0f;
-            a_transient->SizeOverrideRestoreTargetScale = 0.0f;
             a_transient->SizeOverrideLastTrackedTargetScale = 0.0f;
-            a_transient->SizeOverrideRestoreActive = false;
+            clearRestoreState();
             return;
         }
 
@@ -549,8 +620,7 @@ namespace GTS::Ext {
         if (a_transient->SizeOverrideRestoreActive && wasActive) {
             if (currentTargetScale < lastRawLimit - MANUAL_SHRINK_DETECT_EPS &&
                 currentTargetScale < a_transient->SizeOverrideLastTrackedTargetScale - kSizeOverrideRestoreEps) {
-                a_transient->SizeOverrideRestoreTargetScale = 0.0f;
-                a_transient->SizeOverrideRestoreActive = false;
+                clearRestoreState();
             }
         }
 
@@ -563,8 +633,7 @@ namespace GTS::Ext {
                 }
             }
             a_transient->SizeOverrideLastRawLimit = 0.0f;
-            a_transient->SizeOverrideRestoreTargetScale = 0.0f;
-            a_transient->SizeOverrideRestoreActive = false;
+            clearRestoreState();
             a_transient->SizeOverrideLastTrackedTargetScale = get_target_scale(a_actor);
             return;
         }
@@ -578,9 +647,13 @@ namespace GTS::Ext {
         // Avoid falsely recording temporary potion/butt-crush overshoot when the rule limit itself has not changed.
         const float activeClampCeiling = std::max(a_overrideLimit, a_effectiveMaxLimit);
         if (limitActivatedOrTightened && currentTargetScale > activeClampCeiling + kSizeOverrideRestoreEps) {
-            const float clampedRestore = std::clamp(currentTargetScale, kSizeOverrideMin, kSizeOverrideMax);
+            const float clampedRestore = SanitizeFiniteClamp(currentTargetScale, 1.0f, kSizeOverrideMin, kSizeOverrideMax);
             a_transient->SizeOverrideRestoreTargetScale = std::max(a_transient->SizeOverrideRestoreTargetScale, clampedRestore);
             a_transient->SizeOverrideRestoreActive = true;
+            if (persistent) {
+                persistent->fSizeOverrideRestoreTargetScale = a_transient->SizeOverrideRestoreTargetScale;
+                persistent->bSizeOverrideRestoreActive = true;
+            }
         }
 
         if (limitIncreased && a_transient->SizeOverrideRestoreActive) {
@@ -590,8 +663,7 @@ namespace GTS::Ext {
             }
 
             if (restoredTarget + kSizeOverrideRestoreEps >= a_transient->SizeOverrideRestoreTargetScale) {
-                a_transient->SizeOverrideRestoreTargetScale = 0.0f;
-                a_transient->SizeOverrideRestoreActive = false;
+                clearRestoreState();
             }
         }
 

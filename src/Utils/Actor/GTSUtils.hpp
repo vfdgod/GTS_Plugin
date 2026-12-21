@@ -95,5 +95,7 @@ namespace GTS {
 	//-----------------------------------------------------
 	float GetCalamityPowerLevel(Actor* giant, float mult = 1.0f);
 	float GetCalamityPowerLevelScaled(Actor* giant, float mult = 1.0f);
+	float GetCalamityCorePowerLevel(Actor* giant, float mult = 1.0f);
+	float GetCalamityCorePowerLevelScaled(Actor* giant, float mult = 1.0f);
 	void SetCalamityPowerLevel(Actor* giant, float power);
 }

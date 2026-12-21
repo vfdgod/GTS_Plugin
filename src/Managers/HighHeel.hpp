@@ -15,6 +15,8 @@ namespace GTS {
 		public:
 		virtual std::string DebugName() override;
 		virtual void HavokUpdate() override;
+		virtual void Reset() override;
+		virtual void OnGameRevert() override;
 		virtual void ActorEquip(Actor* actor) override;
 		virtual void ActorLoaded(Actor* actor) override;
 		virtual void OnAddPerk(const AddPerkEvent& evt) override;

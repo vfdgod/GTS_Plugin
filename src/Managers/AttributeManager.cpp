@@ -171,7 +171,8 @@ namespace GTS {
 
 				if (actor->IsPlayerRef() || IsTeammate(actor)) {
 					if (TinyCalamityAttributeBoostActive(actor)) {
-						scale += 1.0f * (GetCalamityPowerLevelScaled(actor, 1.25f) * GetCalamityPowerLevelScaled(actor, 1.25f));
+						const float corePower = GetCalamityCorePowerLevelScaled(actor, 1.25f);
+						scale += 1.0f * (corePower * corePower);
 					}
 					if (actor->AsActorState()->IsSprinting() && Runtime::HasPerk(actor, Runtime::PERK.GTSPerkSprintDamageMult1)) {
 						scale *= 1.30f;
@@ -191,7 +192,7 @@ namespace GTS {
 				float might = 1.0f + Potion_GetMightBonus(actor);
 
 				if (TinyCalamityAttributeBoostActive(actor)) {
-					scale += 2.0f + GetCalamityPowerLevel(actor);
+					scale += 2.0f + GetCalamityCorePowerLevel(actor);
 				}
 				if (scale > 1.0f) {
 					return (power*scale*might) + 1.0f - power;
@@ -215,7 +216,7 @@ namespace GTS {
 
 			case ActorValue::kAttackDamageMult: {
 				if (TinyCalamityAttributeBoostActive(actor)) {
-					scale += 1.0f * GetCalamityPowerLevelScaled(actor, 1.25f);
+					scale += 1.0f * GetCalamityCorePowerLevelScaled(actor, 1.25f);
 				}
 				const float BonusDamageMult = Config::Balance.fStatBonusDamageMult;
 				const float DamageStorage = 1.0f + ((BonusDamageMult) * (scale - 1.0f));

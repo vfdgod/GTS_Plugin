@@ -140,7 +140,7 @@ namespace {
 	}
 
 	void CreateExplosionAtPosImpl(RE::Actor* a_actor, RE::NiPoint3 a_pos, const float& a_scale, RE::BGSExplosion* data) {
-		if (!data && !a_actor) {
+		if (!data || !a_actor) {
 			return;
 		}
 

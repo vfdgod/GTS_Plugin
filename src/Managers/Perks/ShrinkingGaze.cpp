@@ -60,7 +60,7 @@ namespace {
 		AddSMTDuration(giant, stare_threshold * 0.75f, false);
 
 		float shrink_bonus = std::clamp(tiny_size, 0.20f, 1.0f);
-		ShrinkByOverTime(otherActor, stare_threshold * 0.1f, tiny_size * (0.45f / shrink_bonus) * GetCalamityPowerLevelScaled(giant, 0.15f));
+		ShrinkByOverTime(otherActor, stare_threshold * 0.1f, tiny_size * (0.45f / shrink_bonus) * GetCalamityCorePowerLevelScaled(giant, 0.15f));
 
 		if (get_scale_difference(giant, otherActor, SizeType::VisualScale, false, false) >= 0.92f) {
 			otherActor->StaggerDirectional(giant, difference);

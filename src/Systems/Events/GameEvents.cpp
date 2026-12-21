@@ -56,8 +56,10 @@ namespace GTS {
 
 	BSEventNotifyControl GameEvents::ProcessEvent(const TESEquipEvent* evn, BSTEventSource<TESEquipEvent>* dispatcher) {
 		if (evn) {
-			if (auto* actor = TESForm::LookupByID<Actor>(evn->actor->formID)) {
-				EventDispatcher::DoActorEquip(actor);
+			if (auto* actorRef = evn->actor.get()) {
+				if (auto* actor = TESForm::LookupByID<Actor>(actorRef->formID)) {
+					EventDispatcher::DoActorEquip(actor);
+				}
 			}
 		}
 		return BSEventNotifyControl::kContinue;

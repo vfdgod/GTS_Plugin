@@ -218,28 +218,32 @@ namespace GTS::Ext::ShrinkRecall {
             return mode;
         }
 
+        float SafeClampFloat(float a_value, float a_default, float a_min, float a_max) {
+            return std::isfinite(a_value) ? std::clamp(a_value, a_min, a_max) : a_default;
+        }
+
         float GetRecallSearchRadius() {
-            return std::clamp(Config::Extensions.ShrinkRecall.fSearchRadius, RECALL_SEARCH_RADIUS_MIN, RECALL_SEARCH_RADIUS_MAX);
+            return SafeClampFloat(Config::Extensions.ShrinkRecall.fSearchRadius, 3000.0f, RECALL_SEARCH_RADIUS_MIN, RECALL_SEARCH_RADIUS_MAX);
         }
 
         float GetRecallPauseDuration() {
-            return std::clamp(Config::Extensions.ShrinkRecall.fPauseDuration, RECALL_PAUSE_MIN, RECALL_PAUSE_MAX);
+            return SafeClampFloat(Config::Extensions.ShrinkRecall.fPauseDuration, 1.5f, RECALL_PAUSE_MIN, RECALL_PAUSE_MAX);
         }
 
         float GetRecallPlayerDistance() {
-            return std::clamp(Config::Extensions.ShrinkRecall.fPlayerDistance, RECALL_PLAYER_DISTANCE_MIN, RECALL_PLAYER_DISTANCE_MAX);
+            return SafeClampFloat(Config::Extensions.ShrinkRecall.fPlayerDistance, 170.0f, RECALL_PLAYER_DISTANCE_MIN, RECALL_PLAYER_DISTANCE_MAX);
         }
 
         float GetRecallActorSpacing() {
-            return std::clamp(Config::Extensions.ShrinkRecall.fActorSpacing, RECALL_ACTOR_SPACING_MIN, RECALL_ACTOR_SPACING_MAX);
+            return SafeClampFloat(Config::Extensions.ShrinkRecall.fActorSpacing, 110.0f, RECALL_ACTOR_SPACING_MIN, RECALL_ACTOR_SPACING_MAX);
         }
 
         float GetRecallAutoInterval() {
-            return std::clamp(Config::Extensions.ShrinkRecall.fAutoInterval, RECALL_AUTO_INTERVAL_MIN, RECALL_AUTO_INTERVAL_MAX);
+            return SafeClampFloat(Config::Extensions.ShrinkRecall.fAutoInterval, 30.0f, RECALL_AUTO_INTERVAL_MIN, RECALL_AUTO_INTERVAL_MAX);
         }
 
         float GetRecallNotifyInterval() {
-            return std::clamp(Config::Extensions.ShrinkRecall.fNotifyInterval, RECALL_NOTIFY_INTERVAL_MIN, RECALL_NOTIFY_INTERVAL_MAX);
+            return SafeClampFloat(Config::Extensions.ShrinkRecall.fNotifyInterval, 30.0f, RECALL_NOTIFY_INTERVAL_MIN, RECALL_NOTIFY_INTERVAL_MAX);
         }
 
         bool IsShrunkenActor(Actor* a_actor) {
@@ -684,6 +688,12 @@ namespace GTS::Ext::ShrinkRecall {
             }
         }
 
+    }
+
+    void Reset() {
+        g_pendingRecall.store(false, std::memory_order_release);
+        g_pendingNotifyEmpty.store(true, std::memory_order_relaxed);
+        g_pendingNotifySuccess.store(true, std::memory_order_relaxed);
     }
 
     void RequestRecall(bool a_notifyEmpty, bool a_notifySuccess) {

@@ -9,6 +9,8 @@ namespace GTS {
 		virtual std::string DebugName() override;
 		virtual void Start() override;
 		virtual void Update() override;
+		virtual void Reset() override;
+		virtual void OnGameRevert() override;
 		virtual void OnGameLoaded() override;
 
 

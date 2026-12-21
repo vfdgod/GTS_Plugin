@@ -19,6 +19,7 @@ namespace GTS::Ext {
     bool ActorMatchesSizeLimitRuleTarget(Actor* a_actor, LSizeLimitRuleTarget_t a_target);
     void EnsureSizeLimitRulesInitialized();
     void NormalizeSizeLimitRules();
+    void SanitizeExtensionSettings();
     void InvalidateSizeLimitRulesCache();
     bool SizeLimitRulesActive();
     bool IsActorLockedToNaturalScale(Actor* a_actor);

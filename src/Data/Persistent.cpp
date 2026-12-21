@@ -261,6 +261,7 @@ namespace GTS {
 		MSGSeenGrowthSpurt       = false;
 		MSGSeenAspectOfGTS       = false;
 		UnlockMaxSizeSliders     = false;
+		ModSettings.value.clear();
 
 	}
 

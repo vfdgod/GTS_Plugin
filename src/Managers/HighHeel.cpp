@@ -68,6 +68,16 @@ namespace GTS {
 		}
 	}
 
+	void HighHeelManager::Reset() {
+		cache.clear();
+		this->data.clear();
+	}
+
+	void HighHeelManager::OnGameRevert() {
+		cache.clear();
+		this->data.clear();
+	}
+
 	void HighHeelManager::ActorEquip(Actor* actor) {
 		ActorHandle actorHandle = actor->CreateRefHandle();
 		std::string taskname = std::format("ActorEquip_{}", actor->formID);
