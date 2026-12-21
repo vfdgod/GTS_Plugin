@@ -45,6 +45,7 @@ namespace {
 
 	std::mutex g_stateMutex;
 	std::atomic<bool> g_animOverrideActive{ true };
+	std::atomic<bool> g_customAnimOverrideActive{ false };
 	std::atomic<bool> g_femaleUnlockActive{ true };
 	std::atomic<bool> g_rexzillaStompActive{ false };
 	std::atomic<bool> g_rexzillaJumpLandActive{ false };
@@ -78,9 +79,12 @@ namespace {
 	bool g_mixerWasApplied = false;
 
 	bool g_oarApiConnected = false;
+	bool g_customOarApiConnected = false;
 	std::string g_oarStatusText = "等待 SKSE kPostLoad 初始化";
 	std::vector<GTS::Ext::OverrideManager::OarSubmodInfo> g_oarSubmods;
 	size_t g_totalOarHkxCount = 0;
+	std::vector<GTS::Ext::OverrideManager::OarSubmodInfo> g_customOarSubmods;
+	size_t g_totalCustomOarHkxCount = 0;
 
 	bool g_dataLoaded = false;
 	bool g_audioPathVerified = false;
@@ -349,19 +353,21 @@ namespace {
 		}
 	}
 
-	void ScanOarSubmodsLocked() {
-		g_oarSubmods.clear();
-		g_totalOarHkxCount = 0;
-
-		const std::filesystem::path root = std::filesystem::path("Data") /
-			"meshes" / "actors" / "character" / "animations" / "OpenAnimationReplacer" / "GTS_Male_SAM";
+	void ScanOarRootLocked(
+		const std::filesystem::path& a_root,
+		const char* a_conditionName,
+		std::vector<GTS::Ext::OverrideManager::OarSubmodInfo>& a_outSubmods,
+		size_t& a_outTotalHkx
+	) {
+		a_outSubmods.clear();
+		a_outTotalHkx = 0;
 
 		std::error_code ec;
-		if (!std::filesystem::exists(root, ec) || !std::filesystem::is_directory(root, ec)) {
+		if (!std::filesystem::exists(a_root, ec) || !std::filesystem::is_directory(a_root, ec)) {
 			return;
 		}
 
-		for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
+		for (const auto& entry : std::filesystem::directory_iterator(a_root, ec)) {
 			if (ec || !entry.is_directory(ec)) {
 				continue;
 			}
@@ -382,7 +388,7 @@ namespace {
 						info.DisplayName = parsedName;
 					}
 					info.Priority = ExtractJsonIntField(jsonText, "priority", 0);
-					info.HasRuntimeCondition = (jsonText.find("GTSMaleAnimOverride") != std::string::npos);
+					info.HasRuntimeCondition = (a_conditionName && jsonText.find(a_conditionName) != std::string::npos);
 				}
 			}
 
@@ -398,16 +404,23 @@ namespace {
 				}
 			}
 			info.HkxCount = hkxCount;
-			g_totalOarHkxCount += hkxCount;
-			g_oarSubmods.push_back(std::move(info));
+			a_outTotalHkx += hkxCount;
+			a_outSubmods.push_back(std::move(info));
 		}
 
-		std::ranges::sort(g_oarSubmods, [](const auto& a, const auto& b) {
+		std::ranges::sort(a_outSubmods, [](const auto& a, const auto& b) {
 			if (a.Priority != b.Priority) {
 				return a.Priority > b.Priority;
 			}
 			return a.FolderName < b.FolderName;
 		});
+	}
+
+	void ScanOarSubmodsLocked() {
+		const std::filesystem::path oarBase = std::filesystem::path("Data") /
+			"meshes" / "actors" / "character" / "animations" / "OpenAnimationReplacer";
+		ScanOarRootLocked(oarBase / "GTS_Male_SAM", "GTSMaleAnimOverride", g_oarSubmods, g_totalOarHkxCount);
+		ScanOarRootLocked(oarBase / "GTS_Custom_Anim", "GTSCustomAnimOverride", g_customOarSubmods, g_totalCustomOarHkxCount);
 	}
 
 	bool VerifyAudioPathPrefixLocked() {
@@ -574,10 +587,14 @@ namespace {
 
 		auto snap = std::make_shared<OverrideSnapshot>();
 		snap->OarApiConnected = g_oarApiConnected;
+		snap->CustomOarApiConnected = g_customOarApiConnected;
 		snap->OarStatusText = g_oarStatusText;
 		snap->AnimOverrideActive = g_animOverrideActive.load(std::memory_order_relaxed);
+		snap->CustomAnimOverrideActive = g_customAnimOverrideActive.load(std::memory_order_relaxed);
 		snap->TotalOarHkxCount = g_totalOarHkxCount;
 		snap->OarSubmods = g_oarSubmods;
+		snap->TotalCustomOarHkxCount = g_totalCustomOarHkxCount;
+		snap->CustomOarSubmods = g_customOarSubmods;
 		snap->AudioPathVerified = g_audioPathVerified;
 		snap->AudioPathPrefix = g_audioPathPrefix;
 		snap->AudioStatusText = g_audioStatusText;
@@ -739,6 +756,30 @@ namespace {
 		}
 	};
 
+	class GTSCustomAnimOverrideCondition : public ::Conditions::CustomCondition {
+	public:
+		constexpr static inline std::string_view CONDITION_NAME = "GTSCustomAnimOverride"sv;
+
+		RE::BSString GetName() const override { return CONDITION_NAME.data(); }
+		RE::BSString GetDescription() const override {
+			return "Returns true when GTS Extensions Custom Animations override is enabled."sv.data();
+		}
+		constexpr REL::Version GetRequiredVersion() const override { return { 1, 0, 0, 0 }; }
+
+		RE::BSString GetCurrent([[maybe_unused]] RE::TESObjectREFR* a_refr) const override {
+			return g_customAnimOverrideActive.load(std::memory_order_relaxed) ? "Enabled" : "Disabled";
+		}
+
+	protected:
+		bool EvaluateImpl(
+			[[maybe_unused]] RE::TESObjectREFR* a_refr,
+			[[maybe_unused]] RE::hkbClipGenerator* a_clipGenerator,
+			[[maybe_unused]] void* a_subMod
+		) const override {
+			return g_customAnimOverrideActive.load(std::memory_order_relaxed);
+		}
+	};
+
 }
 
 namespace GTS::Ext::OverrideManager {
@@ -746,39 +787,49 @@ namespace GTS::Ext::OverrideManager {
 	void OnPostLoad() {
 		std::scoped_lock lock(g_stateMutex);
 		g_animOverrideActive.store(Config::Extensions.Overrides.bEnableAnimationOverride, std::memory_order_relaxed);
+		g_customAnimOverrideActive.store(Config::Extensions.Overrides.bEnableCustomAnimations, std::memory_order_relaxed);
 		g_femaleUnlockActive.store(Config::Extensions.Overrides.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 
 		OAR_API::Conditions::GetAPI(OAR_API::Conditions::InterfaceVersion::Latest);
 		if (!g_oarConditionsInterface) {
 			g_oarApiConnected = false;
+			g_customOarApiConnected = false;
 			g_oarStatusText = "未检测到 OpenAnimationReplacer.dll（动画覆盖开关无法控制 OAR）";
 			RefreshUiSnapshotLocked();
 			logger::warn("[OverrideManager] OpenAnimationReplacer Conditions API unavailable.");
 			return;
 		}
 
-		const auto res = OAR_API::Conditions::AddCustomCondition<GTSMaleAnimOverrideCondition>();
-		switch (res) {
-			case OAR_API::Conditions::APIResult::OK:
-				g_oarApiConnected = true;
-				g_oarStatusText = "已接入 OAR 实时条件 GTSMaleAnimOverride";
-				logger::info("[OverrideManager] Registered OAR custom condition: GTSMaleAnimOverride");
-				break;
-			case OAR_API::Conditions::APIResult::AlreadyRegistered:
-				g_oarApiConnected = true;
-				g_oarStatusText = "OAR 条件 GTSMaleAnimOverride 已注册";
-				logger::warn("[OverrideManager] OAR custom condition GTSMaleAnimOverride was already registered.");
-				break;
-			case OAR_API::Conditions::APIResult::Invalid:
-				g_oarApiConnected = false;
-				g_oarStatusText = "OAR 条件注册参数无效";
-				logger::error("[OverrideManager] OAR custom condition registration returned Invalid.");
-				break;
-			default:
-				g_oarApiConnected = false;
-				g_oarStatusText = "OAR 条件注册失败";
-				logger::error("[OverrideManager] OAR custom condition registration failed.");
-				break;
+		const auto resMale = OAR_API::Conditions::AddCustomCondition<GTSMaleAnimOverrideCondition>();
+		g_oarApiConnected = (resMale == OAR_API::Conditions::APIResult::OK ||
+			resMale == OAR_API::Conditions::APIResult::AlreadyRegistered);
+		if (resMale == OAR_API::Conditions::APIResult::OK) {
+			logger::info("[OverrideManager] Registered OAR custom condition: GTSMaleAnimOverride");
+		} else if (resMale == OAR_API::Conditions::APIResult::AlreadyRegistered) {
+			logger::warn("[OverrideManager] OAR custom condition GTSMaleAnimOverride was already registered.");
+		} else {
+			logger::error("[OverrideManager] OAR custom condition GTSMaleAnimOverride registration failed ({}).", static_cast<int>(resMale));
+		}
+
+		const auto resCustom = OAR_API::Conditions::AddCustomCondition<GTSCustomAnimOverrideCondition>();
+		g_customOarApiConnected = (resCustom == OAR_API::Conditions::APIResult::OK ||
+			resCustom == OAR_API::Conditions::APIResult::AlreadyRegistered);
+		if (resCustom == OAR_API::Conditions::APIResult::OK) {
+			logger::info("[OverrideManager] Registered OAR custom condition: GTSCustomAnimOverride");
+		} else if (resCustom == OAR_API::Conditions::APIResult::AlreadyRegistered) {
+			logger::warn("[OverrideManager] OAR custom condition GTSCustomAnimOverride was already registered.");
+		} else {
+			logger::error("[OverrideManager] OAR custom condition GTSCustomAnimOverride registration failed ({}).", static_cast<int>(resCustom));
+		}
+
+		if (g_oarApiConnected && g_customOarApiConnected) {
+			g_oarStatusText = "已接入 OAR 实时条件 GTSMaleAnimOverride + GTSCustomAnimOverride";
+		} else if (g_oarApiConnected) {
+			g_oarStatusText = "已接入 GTSMaleAnimOverride（GTSCustomAnimOverride 注册失败）";
+		} else if (g_customOarApiConnected) {
+			g_oarStatusText = "已接入 GTSCustomAnimOverride（GTSMaleAnimOverride 注册失败）";
+		} else {
+			g_oarStatusText = "OAR 自定义条件注册失败";
 		}
 		RefreshUiSnapshotLocked();
 	}
@@ -824,14 +875,17 @@ namespace GTS::Ext::OverrideManager {
 
 		const auto& ov = Config::Extensions.Overrides;
 		g_animOverrideActive.store(ov.bEnableAnimationOverride, std::memory_order_relaxed);
+		g_customAnimOverrideActive.store(ov.bEnableCustomAnimations, std::memory_order_relaxed);
 		g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 		ApplyAudioOverridesNowLocked();
 		ApplyGameAudioMixerNowLocked();
 
 		logger::info(
-			"[OverrideManager] DataLoaded: OAR submods={} ({} hkx), managed SNDRs={}, pathVerified={}, stompRex={}, jumpRex={}",
+			"[OverrideManager] DataLoaded: OAR SAM submods={} ({} hkx), Custom submods={} ({} hkx), managed SNDRs={}, pathVerified={}, stompRex={}, jumpRex={}",
 			g_oarSubmods.size(),
 			g_totalOarHkxCount,
+			g_customOarSubmods.size(),
+			g_totalCustomOarHkxCount,
 			g_managedSndrs.size(),
 			g_audioPathVerified,
 			g_rexzillaStompActive.load(std::memory_order_relaxed),
@@ -842,6 +896,7 @@ namespace GTS::Ext::OverrideManager {
 	void SyncWithConfig(bool a_queueAudioToMainThread) {
 		const auto& ov = Config::Extensions.Overrides;
 		g_animOverrideActive.store(ov.bEnableAnimationOverride, std::memory_order_relaxed);
+		g_customAnimOverrideActive.store(ov.bEnableCustomAnimations, std::memory_order_relaxed);
 		g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 
 		if (a_queueAudioToMainThread) {
@@ -943,6 +998,7 @@ namespace GTS::Ext::OverrideManager {
 			std::scoped_lock lock(g_stateMutex);
 			const auto& ov = Config::Extensions.Overrides;
 			g_animOverrideActive.store(ov.bEnableAnimationOverride, std::memory_order_relaxed);
+			g_customAnimOverrideActive.store(ov.bEnableCustomAnimations, std::memory_order_relaxed);
 			g_femaleUnlockActive.store(ov.bUnlockFemaleRestrictions && Config::General.bEnableMales, std::memory_order_relaxed);
 			ScanOarSubmodsLocked();
 			if (g_dataLoaded) {
@@ -974,6 +1030,10 @@ namespace GTS::Ext::OverrideManager {
 
 	bool IsAnimationOverrideActive() noexcept {
 		return g_animOverrideActive.load(std::memory_order_relaxed);
+	}
+
+	bool IsCustomAnimationOverrideActive() noexcept {
+		return g_customAnimOverrideActive.load(std::memory_order_relaxed);
 	}
 
 	bool IsFemaleUnlockActive() noexcept {

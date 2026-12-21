@@ -534,8 +534,13 @@ namespace GTS {
 
 		ImUtil_Unique
 		{
-			PSString TAnim = "实时控制男性 SAM 适配动画（OAR 条件 GTSMaleAnimOverride）。\n"
+			PSString TAnim = "实时控制男性 SAM 适配动画（OAR 条件 GTSMaleAnimOverride，优先级 50000+）。\n"
 			                 "开启后对男性角色生效；关闭后立刻恢复原版 GTS 动画，无需重启游戏。";
+			PSString TCustomAnim = "实时启用自制动画覆盖（OAR 条件 GTSCustomAnimOverride，优先级 60000+）。\n"
+			                       "独立目录：Data/meshes/actors/character/animations/OpenAnimationReplacer/GTS_Custom_Anim/\n"
+			                       "自制动画优先级高于男性 SAM 适配动画：放入了哪些动作的 .hkx 就优先播放自制动画，\n"
+			                       "未放入的动作自动无缝回退到男性 SAM 适配动画（若开启）或原版 GTS 动画。\n"
+			                       "注：开关可实时生效；新增 .hkx 文件后需重启游戏让 OAR 载入。";
 			PSString TAudio = "实时热切换 Rexzilla 巨兽音效与原版 GTS 音效。\n"
 			                  "Rexzilla 音效存放在独立目录 Data/Sound/fx/GTS/Rexzilla/，不会破坏原版文件。\n"
 			                  "关闭后立刻恢复原版 GTS 音效，无需重启游戏。";
@@ -558,29 +563,56 @@ namespace GTS {
 					Ext::OverrideManager::RescanDiskAssets();
 				}
 				ImGui::SameLine();
-				ImGui::TextDisabled("动画 %zu 组(%zu) | 音频 %zu/%zu SNDR | 限制解除: %s",
+				ImGui::TextDisabled("SAM动画 %zu(%zu) | 自制 %zu | 音频 %zu/%zu | 限制解除: %s",
 					snap->OarSubmods.size(),
 					snap->TotalOarHkxCount,
+					snap->TotalCustomOarHkxCount,
 					snap->TotalActiveSndrs,
 					snap->TotalManagedSndrs,
 					snap->FemaleUnlockActive ? "开启" : "关闭"
 				);
 
 				// --- 1. Animation Override ---
-				ImGui::SeparatorText("1. 动画覆盖（男性 SAM 适配 / OAR）");
-				if (ImGuiEx::CheckBox("启用动画覆盖（男性 SAM 适配）", &ov.bEnableAnimationOverride, TAnim)) {
+				ImGui::SeparatorText("1. 动画覆盖（男性 SAM 适配 / 自制动画 / OAR）");
+				bool animChanged = false;
+				animChanged |= ImGuiEx::CheckBox("启用动画覆盖（男性 SAM 适配）", &ov.bEnableAnimationOverride, TAnim);
+				animChanged |= ImGuiEx::CheckBox("使用自制动画（高优先级覆盖）", &ov.bEnableCustomAnimations, TCustomAnim);
+				if (animChanged) {
 					Ext::OverrideManager::SyncWithConfig(true);
 				}
+
+				const char* activeAnimSummary = "已暂停（当前使用原版 GTS 动画）";
+				if (snap->CustomAnimOverrideActive && snap->AnimOverrideActive) {
+					activeAnimSummary = snap->TotalCustomOarHkxCount > 0
+						? "自制动画优先 + 男性 SAM 适配回退生效中"
+						: "自制动画已开启（当前目录暂无 .hkx），男性 SAM 适配生效中";
+				} else if (snap->CustomAnimOverrideActive) {
+					activeAnimSummary = snap->TotalCustomOarHkxCount > 0
+						? "仅自制动画生效中（其余回退原版 GTS）"
+						: "自制动画已开启（当前目录暂无 .hkx，回退原版 GTS）";
+				} else if (snap->AnimOverrideActive) {
+					activeAnimSummary = "男性 SAM 适配动画生效中";
+				}
+				const bool animAnyActive = snap->AnimOverrideActive || snap->CustomAnimOverrideActive;
+				const bool animActiveConnected =
+					(!snap->AnimOverrideActive || snap->OarApiConnected) &&
+					(!snap->CustomAnimOverrideActive || snap->CustomOarApiConnected);
 				ImGui::TextColored(
-					(snap->OarApiConnected && snap->AnimOverrideActive) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+					(animAnyActive && animActiveConnected) ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
 					"状态：%s | %s",
 					snap->OarStatusText.c_str(),
-					snap->AnimOverrideActive ? "男性适配动画生效中" : "已暂停（当前使用原版 GTS 动画）"
+					activeAnimSummary
 				);
-				ImGui::TextDisabled("已扫描子模组：%zu 组，共 %zu 个 .hkx 动画", snap->OarSubmods.size(), snap->TotalOarHkxCount);
+				ImGui::TextDisabled(
+					"已扫描：SAM 适配 %zu 组(%zu .hkx) | 自制动画 %zu 组(%zu .hkx)",
+					snap->OarSubmods.size(),
+					snap->TotalOarHkxCount,
+					snap->CustomOarSubmods.size(),
+					snap->TotalCustomOarHkxCount
+				);
 
 				const std::string animTreeLabel = fmt::format(
-					"查看动画覆盖明细（{} 组 / {} 个 .hkx）##OarDetailTree",
+					"查看男性 SAM 适配明细（{} 组 / {} 个 .hkx）##OarDetailTree",
 					snap->OarSubmods.size(),
 					snap->TotalOarHkxCount
 				);
@@ -618,6 +650,54 @@ namespace GTS {
 							}
 						}
 						ImGui::EndTable();
+					}
+					ImGui::TreePop();
+				}
+
+				const std::string customAnimTreeLabel = fmt::format(
+					"查看自制动画明细（{} 组 / {} 个 .hkx）##CustomOarDetailTree",
+					snap->CustomOarSubmods.size(),
+					snap->TotalCustomOarHkxCount
+				);
+				if (ImGui::TreeNode(customAnimTreeLabel.c_str())) {
+					ImGui::TextDisabled("目录：Data/meshes/actors/character/animations/OpenAnimationReplacer/GTS_Custom_Anim/");
+					if (snap->CustomOarSubmods.empty()) {
+						ImGui::TextColored(ImUtil::Colors::Warning, "未检测到 GTS_Custom_Anim 目录。");
+					} else {
+						if (snap->TotalCustomOarHkxCount == 0) {
+							ImGui::TextDisabled("提示：将自制 .hkx 放入 CustomMale/GTS_Actions/ 或 CustomAll/GTS_Actions/ 并重启游戏即可生效。");
+						}
+						if (ImGui::BeginTable("##CustomOarSubmodsTable", 4, ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+							ImGui::TableSetupColumn("子模组", ImGuiTableColumnFlags_WidthStretch, 0.36f);
+							ImGui::TableSetupColumn("优先级", ImGuiTableColumnFlags_WidthFixed, 56.0f);
+							ImGui::TableSetupColumn("动画数", ImGuiTableColumnFlags_WidthFixed, 56.0f);
+							ImGui::TableSetupColumn("条件联动", ImGuiTableColumnFlags_WidthFixed, 76.0f);
+							ImGui::TableHeadersRow();
+
+							for (const auto& sub : snap->CustomOarSubmods) {
+								ImGui::TableNextRow();
+								ImGui::TableNextColumn();
+								ImGui::TextUnformatted(sub.DisplayName.c_str());
+								if (sub.DisplayName != sub.FolderName) {
+									ImGuiEx::Tooltip(sub.FolderName.c_str());
+								}
+								ImGui::TableNextColumn();
+								ImGui::Text("%d", sub.Priority);
+								ImGui::TableNextColumn();
+								ImGui::Text("%zu", sub.HkxCount);
+								ImGui::TableNextColumn();
+								if (sub.HasRuntimeCondition) {
+									ImGui::TextColored(
+										snap->CustomAnimOverrideActive ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+										"%s",
+										snap->CustomAnimOverrideActive ? "已启用" : "已暂停"
+									);
+								} else {
+									ImGui::TextColored(ImUtil::Colors::Warning, "未绑定");
+								}
+							}
+							ImGui::EndTable();
+						}
 					}
 					ImGui::TreePop();
 				}

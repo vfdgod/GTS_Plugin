@@ -29,10 +29,14 @@ namespace GTS::Ext::OverrideManager {
 
 	struct OverrideSnapshot {
 		bool OarApiConnected = false;
+		bool CustomOarApiConnected = false;
 		std::string OarStatusText;
 		bool AnimOverrideActive = false;
+		bool CustomAnimOverrideActive = false;
 		size_t TotalOarHkxCount = 0;
 		std::vector<OarSubmodInfo> OarSubmods;
+		size_t TotalCustomOarHkxCount = 0;
+		std::vector<OarSubmodInfo> CustomOarSubmods;
 
 		bool AudioPathVerified = false;
 		std::string AudioPathPrefix;
@@ -57,6 +61,7 @@ namespace GTS::Ext::OverrideManager {
 	[[nodiscard]] bool IsGameAudioMixerReady() noexcept;
 
 	[[nodiscard]] bool IsAnimationOverrideActive() noexcept;
+	[[nodiscard]] bool IsCustomAnimationOverrideActive() noexcept;
 	[[nodiscard]] bool IsFemaleUnlockActive() noexcept;
 	[[nodiscard]] bool IsRexzillaStompActive() noexcept;
 	[[nodiscard]] bool IsRexzillaJumpLandActive() noexcept;

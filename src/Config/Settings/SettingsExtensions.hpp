@@ -135,6 +135,7 @@ TOML_SERIALIZABLE(SettingsSizeLimitRules_t);
 
 struct SettingsOverrides_t {
     bool bEnableAnimationOverride = true;
+    bool bEnableCustomAnimations = false;
     bool bEnableAudioOverride = true;
     bool bAudioWalkFootsteps = true;
     bool bAudioStomps = true;
