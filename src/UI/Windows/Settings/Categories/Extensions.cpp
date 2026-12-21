@@ -31,9 +31,9 @@
 namespace GTS {
 
 	namespace {
-		constexpr float SizeRuleFixedLimitMin = 0.05f;
-		constexpr float SizeRuleFixedLimitMax = 255.0f;
-		constexpr float ActionFitExtraShrinkMax = 0.95f;
+		constexpr float SizeRuleFixedLimitMin = Ext::kSizeOverrideMin;
+		constexpr float SizeRuleFixedLimitMax = Ext::kSizeOverrideMax;
+		constexpr float ActionFitExtraShrinkMax = 1.0f - Ext::kSizeOverrideMin;
 
 		PSString TKeyDisabled = "禁用此输入事件。\n"
 			"禁用的事件会被游戏完全忽略，永远不会触发。";
@@ -150,6 +150,10 @@ namespace GTS {
 					return "巨人 / 猛犸";
 				case LSizeLimitRuleTarget_t::kMechanical:
 					return "机械 / 矮人造物";
+				case LSizeLimitRuleTarget_t::kUndead:
+					return "不死族";
+				case LSizeLimitRuleTarget_t::kOther:
+					return "其他（兜底）";
 				default:
 					return "未知分类";
 			}
@@ -164,9 +168,9 @@ namespace GTS {
 				case LSizeLimitRuleTarget_t::kHostile:
 					return "匹配当前与玩家敌对，或战斗目标互相指向彼此的非玩家目标。";
 				case LSizeLimitRuleTarget_t::kImportant:
-					return "匹配带 Essential/重要角色标记的非玩家目标。";
+					return "匹配带 Essential 或 Protected（重要/受保护）标记的非玩家目标。";
 				case LSizeLimitRuleTarget_t::kHumanoidNPC:
-					return "匹配普通人形 NPC。若它同时也是追随者、敌对或重要角色，顺序由规则列表决定。";
+					return "匹配普通人形 NPC（含人形吸血鬼）。若同时属于追随者、敌对或重要角色，顺序由规则列表决定。";
 				case LSizeLimitRuleTarget_t::kAnimal:
 					return "匹配带 AnimalKeyword 的目标。猛犸也可能命中这类，最终以规则顺序为准。";
 				case LSizeLimitRuleTarget_t::kCreature:
@@ -177,9 +181,47 @@ namespace GTS {
 					return "单独匹配巨人和猛犸。";
 				case LSizeLimitRuleTarget_t::kMechanical:
 					return "匹配 Dwemer / 机械造物。";
+				case LSizeLimitRuleTarget_t::kUndead:
+					return "匹配带 UndeadKeyword 的非人形不死目标（尸鬼、骷髅、龙祭司、吸血鬼大君等）。";
+				case LSizeLimitRuleTarget_t::kOther:
+					return "匹配所有剩余非玩家目标。放在列表底部可作为兜底，接住未命中上面分类的 Mod 种族或特殊生物。";
 				default:
 					return "";
 			}
+		}
+
+		const char* GetActionFitThresholdModeLabel(LActionFitThresholdMode_t a_mode) {
+			switch (a_mode) {
+				case LActionFitThresholdMode_t::kVoreGrab:
+					return "抓取 / 吞噬 (8x)";
+				case LActionFitThresholdMode_t::kCrushThreshold:
+					return "当前有效踩爆门槛";
+				case LActionFitThresholdMode_t::kMaxVoreOrCrush:
+					return "抓/吞 与 踩爆 取较严值";
+				default:
+					return "未知基准";
+			}
+		}
+
+		const char* GetActionFitThresholdModeTooltip(LActionFitThresholdMode_t a_mode) {
+			switch (a_mode) {
+				case LActionFitThresholdMode_t::kVoreGrab:
+					return "按抓取与吞噬所需的 8.0x 体积差计算，并自动计入玩家与目标各自的碰撞盒倍率。";
+				case LActionFitThresholdMode_t::kCrushThreshold:
+					return "联动左侧「自定义踩爆门槛」（未启用时为原版 10.0x），按双方碰撞盒倍率计算。";
+				case LActionFitThresholdMode_t::kMaxVoreOrCrush:
+					return "同时满足抓取/吞噬 (8.0x) 与当前有效踩爆门槛，自动取两者中更严格的上限。";
+				default:
+					return "";
+			}
+		}
+
+		bool TryParseActionFitThresholdMode(const std::string& a_value, LActionFitThresholdMode_t& a_out) {
+			if (auto parsed = magic_enum::enum_cast<LActionFitThresholdMode_t>(a_value); parsed.has_value()) {
+				a_out = *parsed;
+				return true;
+			}
+			return false;
 		}
 
 		const char* GetRuleModeLabel(LSizeLimitRuleMode_t a_mode) {
@@ -204,13 +246,14 @@ namespace GTS {
 		const char* GetRuleModeTooltip(LSizeLimitRuleMode_t a_mode) {
 			switch (a_mode) {
 				case LSizeLimitRuleMode_t::kNaturalCeiling:
-					return "只阻止目标高于自然体型，允许被继续缩小。";
+					return "严格硬上限：阻止目标高于自然体型（不受药水/附魔/臀压突破），允许被继续缩小。";
 				case LSizeLimitRuleMode_t::kNaturalLock:
-					return "始终维持在自然体型，放大和缩小都会被程序逐步拉回。";
+					return "严格锁定在自然体型：放大和缩小都会被拦住或逐步拉回，不受药水/附魔/臀压突破。";
 				case LSizeLimitRuleMode_t::kFixedLimit:
-					return "将最大体型限制在你设置的数值；若目标当前高于该值，会被逐步压回。";
+					return "将最大体型限制在你设置的数值；若目标当前高于该值，会被逐步压回。\n"
+					       "玩家与追随者保留药水/附魔/臀压等临时突破加成，其他 NPC 严格封顶。";
 				case LSizeLimitRuleMode_t::kActionFit:
-					return "动态跟随当前玩家体型，为常规动作保留可用上限。玩家不提供这个模式。";
+					return "严格硬上限：动态跟随当前玩家体型与双方碰撞盒倍率，为选定动作保留可用体型差（最高不超过目标自然体型）。玩家不提供此模式。";
 				case LSizeLimitRuleMode_t::kSystemAuto:
 					return "命中这条规则后停止继续匹配，不写额外 override，改为沿用该目标原本的 GTS 成长公式。";
 				case LSizeLimitRuleMode_t::kUnlimited:
@@ -224,31 +267,38 @@ namespace GTS {
 			return a_target != LSizeLimitRuleTarget_t::kPlayer;
 		}
 
-		bool RuleTargetSupportsCombatOnly(LSizeLimitRuleTarget_t a_target) {
-			return a_target == LSizeLimitRuleTarget_t::kHostile;
+		bool RuleTargetSupportsCombatOnly(LSizeLimitRuleTarget_t) {
+			return true;
 		}
 
-		const char* GetRuleCombatOnlyTooltip(LSizeLimitRuleTarget_t a_target) {
-			switch (a_target) {
-				case LSizeLimitRuleTarget_t::kHostile:
-					return "开启后，只有当前处于战斗中的敌对目标才会命中这条规则。未开战目标会继续按后续分类匹配。";
-				default:
-					return "";
-			}
+		const char* GetRuleCombatOnlyTooltip(LSizeLimitRuleTarget_t) {
+			return "开启后，只有当前处于战斗中的该分类目标才会命中这条规则；未开战目标会继续按下方规则匹配。\n"
+			       "同一分类最多可添加 2 条规则（例如上方一条「仅限战斗中」，下方一条默认规则）。";
 		}
 
-		SizeLimitRule_t MakeDefaultRule(LSizeLimitRuleTarget_t a_target) {
+		SizeLimitRule_t MakeDefaultRule(LSizeLimitRuleTarget_t a_target, bool a_combatOnly = false) {
 			SizeLimitRule_t rule;
 			rule.bEnabled = true;
 			rule.sTarget = EnumName(a_target);
 			rule.sMode = EnumName(LSizeLimitRuleMode_t::kFixedLimit);
 			rule.fValue = 1.0f;
+			rule.bCombatOnly = a_combatOnly;
 			return rule;
 		}
 
-		bool TargetAlreadyUsed(const std::vector<SizeLimitRule_t>& a_rules, LSizeLimitRuleTarget_t a_target) {
+		int CountRulesForTarget(const std::vector<SizeLimitRule_t>& a_rules, LSizeLimitRuleTarget_t a_target) {
+			int count = 0;
 			for (const auto& rule : a_rules) {
 				if (GetRuleTarget(rule) == a_target) {
+					++count;
+				}
+			}
+			return count;
+		}
+
+		bool HasNonCombatRuleForTarget(const std::vector<SizeLimitRule_t>& a_rules, LSizeLimitRuleTarget_t a_target) {
+			for (const auto& rule : a_rules) {
+				if (GetRuleTarget(rule) == a_target && !rule.bCombatOnly) {
 					return true;
 				}
 			}
@@ -257,11 +307,11 @@ namespace GTS {
 
 		std::vector<LSizeLimitRuleTarget_t> CollectAddableTargets(const std::vector<SizeLimitRule_t>& a_rules) {
 			std::vector<LSizeLimitRuleTarget_t> targets;
-			targets.reserve(10);
+			targets.reserve(static_cast<size_t>(LSizeLimitRuleTarget_t::kTotal));
 
 			for (int i = 0; i < static_cast<int>(LSizeLimitRuleTarget_t::kTotal); ++i) {
 				const auto target = static_cast<LSizeLimitRuleTarget_t>(i);
-				if (!TargetAlreadyUsed(a_rules, target)) {
+				if (CountRulesForTarget(a_rules, target) < 2) {
 					targets.push_back(target);
 				}
 			}
@@ -1165,11 +1215,17 @@ namespace GTS {
 			              "没有魔力值的目标只会处理耐力。";
 			PSString T1 = "启用后，所有非玩家角色在缩小到自然体型以下时，会被禁止普通攻击和远程/施法类行为。\n"
 			              "恢复到自然体型及以上，或关闭此选项后，会自动解除限制。";
+			PSString T2 = "开启后，只要 GT 动作 AI 处于启用状态，\n"
+			              "战斗中的人形随从会被禁止普通攻击和施法，只保留 GT 动作 AI。\n"
+			              "程序还会阻止其 AI 获取或装备武器，并主动要求收起当前武器。\n"
+			              "此开关独立于体型上限总开关（NUMPAD9），不会随体型上限规则关闭而失效。\n"
+			              "此选项开启期间，AI 页的两个“体型较大时禁用普通攻击”选项不再生效。";
 
 			if (ImGui::CollapsingHeader("缩小后处理", ImUtil::HeaderFlagsDefaultOpen)) {
 				auto& sb = Config::Extensions.ShrinkBehavior;
 				ImGuiEx::CheckBox("启用非玩家缩小时抽取耐力/魔力", &sb.bStealResources, T0);
 				ImGuiEx::CheckBox("缩小后禁止远程/攻击", &sb.bDisableAttacks, T1);
+				ImGuiEx::CheckBox("随从仅使用 GT 动作", &Config::Extensions.SizeLimit.bFollowersGTOnly, T2);
 				ImGui::Spacing();
 			}
 		}
@@ -1407,7 +1463,10 @@ namespace GTS {
 							SetRecallTargetSelected(sr.Targets, target, selected);
 						}
 						ImGuiEx::Tooltip(GetRuleTargetTooltip(target));
-						if (target == LSizeLimitRuleTarget_t::kFollower || target == LSizeLimitRuleTarget_t::kImportant || target == LSizeLimitRuleTarget_t::kDragon) {
+						if (target == LSizeLimitRuleTarget_t::kFollower ||
+						    target == LSizeLimitRuleTarget_t::kImportant ||
+						    target == LSizeLimitRuleTarget_t::kDragon ||
+						    target == LSizeLimitRuleTarget_t::kUndead) {
 							ImGui::SameLine();
 						}
 					}
@@ -1430,16 +1489,15 @@ namespace GTS {
 			PSString THelp = "最大体型并不只由这些滑条决定。\n"
 			                 "它还会受到以下因素影响：\n"
 			                 "- 游戏缩放（SetScale）\n"
-			                 "- 角色自然体型";
-			PSString TEnable = "关闭后，下面的扩展体型上限规则暂时不生效；规则本身会保留，之后可以用这里或快捷键（默认 NUMPAD9）重新开启。";
-			PSString TFollowersGTOnly = "开启后，当体型上限规则和 GT AI 同时开启时，\n"
-				"战斗中的人形随从会被禁止普通攻击和施法，只保留 GT 动作 AI。\n"
-				"程序还会阻止其 AI 获取或装备武器，并主动要求收起当前武器。\n"
-				"如果当前没有可执行的 GT 动作，随从会暂时不攻击，但仍可跟随、寻路和站位。\n"
-				"此选项开启期间，AI 页的两个“体型较大时禁用普通攻击”选项不再生效。";
+			                 "- 角色自然体型\n"
+			                 "- 数据编辑器中的「单角色上限覆盖」（最高优先级）";
+			PSString TEnable = "关闭后，下面的扩展体型上限规则暂时不生效，之前被规则临时压小的目标会自动恢复（若期间被你手动法术缩得更小则保持手动结果）。\n"
+			                   "规则本身会保留，之后可以用这里或快捷键（默认 NUMPAD9）重新开启。";
 			PSString TActionFitExtraShrink = "在动作适应计算出的基础上限上，再减去这里设置的绝对体型值。\n"
 				"例如原本需要缩小到 0.34x，设置 0.10x 后，最终上限就是 0.24x。\n"
 				"最终结果最低会保留为 0.05x，避免出现 0 或负数。";
+			PSString TActionFitCalamity = "关闭（默认）：计算动作适应时忽略微型灾厄加成，确保即使开启灾厄也能把目标压小到方便动作/互动的尺寸。\n"
+				"开启：抓/吞基准会计入微型灾厄的 +10.2x 有效体型加成，踩爆基准会跟随 3 段灾厄的门槛减免。";
 
 			std::string DisableReason = "";
 			if (Config::Balance.bBalanceMode) {
@@ -1451,11 +1509,32 @@ namespace GTS {
 				Ext::EnsureSizeLimitRulesInitialized();
 				bool rulesChanged = false;
 				sl.fActionFitExtraShrink = std::clamp(sl.fActionFitExtraShrink, 0.0f, ActionFitExtraShrinkMax);
+				LActionFitThresholdMode_t actionFitMode = LActionFitThresholdMode_t::kVoreGrab;
+				if (!TryParseActionFitThresholdMode(sl.sActionFitThresholdMode, actionFitMode)) {
+					sl.sActionFitThresholdMode = EnumName(actionFitMode);
+				}
 
 				if (ImGuiEx::CheckBox("启用体型上限规则", &sl.bEnabled, TEnable)) {
 					Ext::InvalidateSizeLimitRulesCache();
 				}
-				ImGuiEx::CheckBox("随从仅使用 GT 动作", &sl.bFollowersGTOnly, TFollowersGTOnly);
+
+				if (ImGui::BeginCombo("动作适应基准", GetActionFitThresholdModeLabel(actionFitMode))) {
+					for (int rawMode = 0; rawMode < static_cast<int>(LActionFitThresholdMode_t::kTotal); ++rawMode) {
+						const auto candidate = static_cast<LActionFitThresholdMode_t>(rawMode);
+						const bool selected = candidate == actionFitMode;
+						if (ImGui::Selectable(GetActionFitThresholdModeLabel(candidate), selected)) {
+							sl.sActionFitThresholdMode = EnumName(candidate);
+							actionFitMode = candidate;
+						}
+						if (selected) {
+							ImGui::SetItemDefaultFocus();
+						}
+					}
+					ImGui::EndCombo();
+				}
+				ImGuiEx::Tooltip(GetActionFitThresholdModeTooltip(actionFitMode));
+
+				ImGuiEx::CheckBox("动作适应计入微型灾厄加成", &sl.bActionFitIncludeCalamity, TActionFitCalamity);
 
 				float actionFitExtraShrink = sl.fActionFitExtraShrink;
 				ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
@@ -1464,13 +1543,14 @@ namespace GTS {
 				}
 				ImGuiEx::Tooltip(TActionFitExtraShrink);
 				ImGui::SameLine();
-				ImGui::TextDisabled("当前最终结果：%.2fx", Ext::GetActionCompatibleSizeLimit());
+				ImGui::TextDisabled("标准人形预览：%.2fx（大体型生物会按碰撞盒自动更小）", Ext::GetActionCompatibleSizeLimit());
 
 				ImGuiEx::HelpText("最大体型由什么决定", THelp);
 				ImGuiEx::HelpText(
 					"规则如何工作",
-					"从上到下检查规则，第一条命中后立即停止，不再看后面的分类。\n"
-					"未命中任何规则时：不处理，不写额外 override，保留原系统体型逻辑。\n"
+					"优先级：单角色覆盖（数据编辑器）> 下方规则列表从上到下第一条命中项 > 原系统。\n"
+					"关闭规则或仅战斗规则脱战时，被规则临时压小的目标会自动恢复（若曾被手动缩小到更小则不强拉回）。\n"
+					"自然体型封顶/锁定与动作适应为严格硬上限；固定上限仅玩家/追随者保留临时药水/附魔/臀压加成。\n"
 					"玩家不提供“动作适应”模式。"
 				);
 
@@ -1495,16 +1575,18 @@ namespace GTS {
 						}
 						ImGui::EndCombo();
 					}
-					ImGuiEx::Tooltip("从尚未使用的分类中新增一条规则。");
+					ImGuiEx::Tooltip("从可添加的分类中新增一条规则（同一分类最多 2 条，可组合「仅战斗」与「默认」）。");
 
 					ImGui::SameLine();
-					if (ImGuiEx::Button("添加规则", "把选中的分类加入规则列表，默认模式为“固定上限 1.0x”。")) {
-						rules.push_back(MakeDefaultRule(addableTargets[addTargetIndex]));
+					if (ImGuiEx::Button("添加规则", "把选中的分类加入规则列表；若该分类已存在普通规则，新规则默认勾选「仅限战斗中」。")) {
+						const auto selectedTarget = addableTargets[addTargetIndex];
+						const bool defaultCombatOnly = HasNonCombatRuleForTarget(rules, selectedTarget);
+						rules.push_back(MakeDefaultRule(selectedTarget, defaultCombatOnly));
 						rulesChanged = true;
 					}
 				}
 				else {
-					ImGui::TextDisabled("所有分类都已添加。删除现有规则后可重新加入。");
+					ImGui::TextDisabled("所有分类均已达到规则上限（每类最多 2 条）。删除现有规则后可重新加入。");
 				}
 
 				ImGui::SeparatorText("规则列表");
@@ -1531,7 +1613,7 @@ namespace GTS {
 
 					ImGui::PushID(static_cast<int>(i));
 
-					ImGui::SeparatorText(fmt::format("规则 {}: {}", i + 1, GetRuleTargetLabel(target)).c_str());
+					ImGui::SeparatorText(fmt::format("规则 {}: {}{}", i + 1, GetRuleTargetLabel(target), rule.bCombatOnly ? " [仅战斗]" : "").c_str());
 					ImGuiEx::Tooltip(GetRuleTargetTooltip(target));
 
 					if (ImGui::Checkbox("启用", &rule.bEnabled)) {
@@ -1597,13 +1679,13 @@ namespace GTS {
 						ImGui::TextDisabled("固定值是绝对体型，不是相对自然体型的倍率。");
 					}
 					else if (mode == LSizeLimitRuleMode_t::kActionFit) {
-						ImGui::TextDisabled("当前动作适应结果：%.2fx（已包含额外缩小）", Ext::GetActionCompatibleSizeLimit());
+						ImGui::TextDisabled("标准人形预览：%.2fx（按目标碰撞盒动态计算，且不超过自然体型）", Ext::GetActionCompatibleSizeLimit());
 					}
 					else if (mode == LSizeLimitRuleMode_t::kNaturalCeiling) {
-						ImGui::TextDisabled("只封顶，不会把已经缩小的目标拉回去。");
+						ImGui::TextDisabled("严格封顶在自然体型，不会把已经缩小的目标拉回去。");
 					}
 					else if (mode == LSizeLimitRuleMode_t::kNaturalLock) {
-						ImGui::TextDisabled("会把被缩小的目标也逐步拉回自然体型。");
+						ImGui::TextDisabled("严格锁定在自然体型，放大和缩小都会被阻止或拉回。");
 					}
 					else if (mode == LSizeLimitRuleMode_t::kSystemAuto) {
 						ImGui::TextDisabled("命中后停止继续匹配，并交回该目标自己的原系统成长逻辑。");

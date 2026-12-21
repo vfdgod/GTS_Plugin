@@ -1,5 +1,6 @@
 #include "Scale/Scale.hpp"
 #include "Extensions/ShrinkPostProcess.hpp"
+#include "Extensions/SizeLimitRules.hpp"
 
 namespace {
 	//constexpr float EPS = std::numeric_limits<float>::epsilon();
@@ -14,6 +15,9 @@ namespace GTS {
 		if (actor_data) {
 			const float natural_scale = std::max(get_natural_scale(&actor, true), min_absolute_scale);
 			const float current_target_scale = actor_data->fTargetScale * natural_scale;
+			if (scale < current_target_scale - EPS && scale < natural_scale && Ext::IsActorLockedToNaturalScale(&actor)) {
+				scale = std::min(current_target_scale, natural_scale);
+			}
 			const bool isShrinking = scale < current_target_scale - EPS;
 
 			const float min_scale = min_absolute_scale / natural_scale;
@@ -54,13 +58,16 @@ namespace GTS {
 			const float natural_scale = std::max(get_natural_scale(&actor, true), min_absolute_scale);
 
 			const float current_scale = actor_data->fTargetScale * natural_scale;
-			const bool isShrinking = amt < -EPS;
 			float new_scale = current_scale + amt;
 
 			if (amt > 0.0f) {
 				new_scale = std::min(new_scale, actor_data->fMaxScale); // growth is capped by max
 			}
+			else if (amt < 0.0f && new_scale < natural_scale && Ext::IsActorLockedToNaturalScale(&actor)) {
+				new_scale = std::min(current_scale, natural_scale);
+			}
 			new_scale = std::max(new_scale, min_absolute_scale);         // never below the minimum
+			const bool isShrinking = new_scale < current_scale - EPS;
 
 			actor_data->fTargetScale = new_scale / natural_scale;
 			Ext::SnapVisualScaleToTargetIfShrinking(actor_data, isShrinking);

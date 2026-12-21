@@ -63,6 +63,10 @@ namespace GTS {
 		//Clothing Rip
 		uint32_t iBlockedEquipSlots = 0;
 
+		// Per-actor size limit override (TLV backwards-compatible: 0=FollowRules, 1=FixedLimit, 2=Unlimited)
+		uint8_t iSizeLimitOverrideMode = 0;
+		float fSizeLimitOverrideValue = 1.0f;
+
 		/*
 		//These two should trigger a hash colission
 		int costarring;  

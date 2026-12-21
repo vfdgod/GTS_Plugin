@@ -116,7 +116,6 @@ namespace GTS::Ext {
 
     bool ShouldForceFollowerGTActions(Actor* a_actor) {
         if (!Config::Extensions.SizeLimit.bFollowersGTOnly ||
-            !SizeLimitRulesActive() ||
             !Config::AI.bEnableActionAI ||
             !a_actor ||
             a_actor->IsPlayerRef() ||

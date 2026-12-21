@@ -10,6 +10,7 @@
 
 #include "Managers/MaxSizeManager.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/SizeLimitRules.hpp"
 
 #include "UI/Controls/Text.hpp"
 
@@ -180,10 +181,14 @@ namespace GTS {
 
         	const bool HasPerk = Runtime::HasPerk(PlayerCharacter::GetSingleton(), Runtime::PERK.GTSPerkColossalGrowth);
             const bool Unlock = Persistent::UnlockMaxSizeSliders.value;
+            const bool ManagedByExtensions = Ext::SizeLimitRulesActive();
 
             std::string DisableReason = "";
             if (Config::Balance.bBalanceMode) {
                 DisableReason += "Balance Mode Active";
+            }
+            else if (ManagedByExtensions) {
+                DisableReason += "Managed by Extensions Size Limit Rules";
             }
             else if (!HasPerk) {
                 DisableReason += "Missing Perk: \"Colossal Growth\"";
@@ -192,7 +197,7 @@ namespace GTS {
                 DisableReason += "'gts unlimited' console command required";
             }
 
-            if (ImGuiEx::ConditionalHeader("Size Limits", DisableReason, HasPerk && Unlock && !Config::Balance.bBalanceMode)) {
+            if (ImGuiEx::ConditionalHeader("Size Limits", DisableReason, !ManagedByExtensions && HasPerk && Unlock && !Config::Balance.bBalanceMode)) {
                 constexpr float Max = 255.0f;
                 constexpr float Min = 0.0f;
                 constexpr float InfSentinel = 1'000'000.0f;

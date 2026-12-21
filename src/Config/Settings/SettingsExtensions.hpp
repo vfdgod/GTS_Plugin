@@ -24,6 +24,22 @@ enum class LSizeLimitRuleTarget_t : uint8_t {
     kDragon,
     kGiantMammoth,
     kMechanical,
+    kUndead,
+    kOther,
+    kTotal
+};
+
+enum class LActionFitThresholdMode_t : uint8_t {
+    kVoreGrab = 0,
+    kCrushThreshold,
+    kMaxVoreOrCrush,
+    kTotal
+};
+
+enum class LActorSizeLimitOverrideMode_t : uint8_t {
+    kFollowRules = 0,
+    kFixedLimit = 1,
+    kUnlimited = 2,
     kTotal
 };
 
@@ -128,6 +144,8 @@ struct SettingsSizeLimitRules_t {
     bool bEnabled = true;
     bool bInitialized = false;
     float fActionFitExtraShrink = 0.0f;
+    std::string sActionFitThresholdMode = "kVoreGrab";
+    bool bActionFitIncludeCalamity = false;
     bool bFollowersGTOnly = false;
     std::vector<SizeLimitRule_t> Rules = {};
 };

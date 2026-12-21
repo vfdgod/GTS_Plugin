@@ -7,6 +7,8 @@ namespace GTS::Ext {
     struct ResolvedSizeLimitRule {
         bool HasOverrideLimit = false;
         bool LockToNatural = false;
+        bool AllowTemporaryBonuses = true;
+        bool FromActorOverride = false;
         float OverrideLimit = 0.0f;
     };
 
@@ -19,9 +21,17 @@ namespace GTS::Ext {
     void NormalizeSizeLimitRules();
     void InvalidateSizeLimitRulesCache();
     bool SizeLimitRulesActive();
-    float GetActionCompatibleSizeLimit();
+    bool IsActorLockedToNaturalScale(Actor* a_actor);
+    float GetActionCompatibleSizeLimit(Actor* a_target = nullptr);
     ResolvedSizeLimitRule ResolveSizeLimitRuleForActor(Actor* a_actor);
     float GetConfiguredSizeLimitForActor(Actor* a_actor);
-    void UpdateSizeOverrideRestore(Actor* a_actor, TransientActorData* a_transient, float a_overrideLimit, bool a_overrideActive);
+    std::string DescribeActiveSizeLimitForActor(Actor* a_actor);
+    void UpdateSizeOverrideRestore(
+        Actor* a_actor,
+        TransientActorData* a_transient,
+        float a_overrideLimit,
+        bool a_overrideActive,
+        float a_effectiveMaxLimit
+    );
 
 }

@@ -160,6 +160,7 @@ namespace GTS {
 
 		float SizeOverrideLastRawLimit = 0.0f;
 		float SizeOverrideRestoreTargetScale = 0.0f;
+		float SizeOverrideLastTrackedTargetScale = 0.0f;
 		bool SizeOverrideRestoreActive = false;
 		bool ShrinkAttackBlockActive = false;
 		bool FollowerNoAIAcquireAdded = false;

@@ -2,6 +2,10 @@
 
 #include "Config/Config.hpp"
 #include "Constants.hpp"
+#include "Data/Persistent.hpp"
+#include "Managers/Damage/Utils/SizeDamageUtils.hpp"
+#include "Scale/ScaleUtils.hpp"
+#include "Utils/Actor/ActorBools.hpp"
 #include <atomic>
 
 namespace GTS::Ext {
@@ -9,11 +13,9 @@ namespace GTS::Ext {
     namespace {
 
         constexpr float SIZE_RULE_DEFAULT_FIXED_LIMIT = 1.0f;
-        constexpr float ACTION_FIT_RESULT_MIN = 0.051f;
-        constexpr float ACTION_FIT_RESULT_MAX = 1.0f;
-        constexpr float ACTION_FIT_STRICTEST_THRESHOLD = Action_Vore + 0.01f;
-        constexpr float ACTION_FIT_EXTRA_SHRINK_MAX = ACTION_FIT_RESULT_MAX - ACTION_FIT_RESULT_MIN;
-        constexpr float SIZE_OVERRIDE_RESTORE_MAX = 1.0f;
+        constexpr float ACTION_FIT_THRESHOLD_EPS = 0.02f;
+        constexpr float ACTION_FIT_EXTRA_SHRINK_MAX = 1.0f - kSizeOverrideMin;
+        constexpr float MANUAL_SHRINK_DETECT_EPS = 0.002f;
         std::atomic<std::uint64_t> g_rulesRevision{ 0 };
 
         struct ParsedSizeLimitRule {
@@ -44,12 +46,19 @@ namespace GTS::Ext {
             return false;
         }
 
+        LActionFitThresholdMode_t GetActionFitThresholdMode() {
+            if (auto parsed = magic_enum::enum_cast<LActionFitThresholdMode_t>(Config::Extensions.SizeLimit.sActionFitThresholdMode); parsed.has_value()) {
+                return *parsed;
+            }
+            return LActionFitThresholdMode_t::kVoreGrab;
+        }
+
         bool IsModeAllowedForTarget(LSizeLimitRuleTarget_t a_target, LSizeLimitRuleMode_t a_mode) {
             return !(a_target == LSizeLimitRuleTarget_t::kPlayer && a_mode == LSizeLimitRuleMode_t::kActionFit);
         }
 
-        bool RuleTargetSupportsCombatOnly(LSizeLimitRuleTarget_t a_target) {
-            return a_target == LSizeLimitRuleTarget_t::kHostile;
+        bool AllowFixedLimitTemporaryBonuses(Actor* a_actor) {
+            return a_actor && (a_actor->IsPlayerRef() || GTS::IsTeammate(a_actor));
         }
 
         void NormalizeSizeLimitRule(SizeLimitRule_t& a_rule) {
@@ -67,12 +76,8 @@ namespace GTS::Ext {
                 a_rule.sMode = EnumName(mode);
             }
 
-            if (!RuleTargetSupportsCombatOnly(target)) {
-                a_rule.bCombatOnly = false;
-            }
-
             if (mode == LSizeLimitRuleMode_t::kFixedLimit) {
-                if (a_rule.fValue < kSizeOverrideMin) {
+                if (!std::isfinite(a_rule.fValue) || a_rule.fValue < kSizeOverrideMin) {
                     a_rule.fValue = SIZE_RULE_DEFAULT_FIXED_LIMIT;
                 } else if (a_rule.fValue > kSizeOverrideMax) {
                     a_rule.fValue = kSizeOverrideMax;
@@ -109,6 +114,8 @@ namespace GTS::Ext {
                 LSizeLimitRuleTarget_t::kDragon,
                 LSizeLimitRuleTarget_t::kGiantMammoth,
                 LSizeLimitRuleTarget_t::kMechanical,
+                LSizeLimitRuleTarget_t::kUndead,
+                LSizeLimitRuleTarget_t::kOther,
             };
             for (auto target : Targets) {
                 AppendMigratedLegacyRule(a_rules, target, a_scale);
@@ -168,7 +175,7 @@ namespace GTS::Ext {
         }
 
         bool IsImportantTarget(Actor* a_actor) {
-            return a_actor && !a_actor->IsPlayerRef() && a_actor->IsEssential();
+            return a_actor && !a_actor->IsPlayerRef() && (a_actor->IsEssential() || a_actor->IsProtected());
         }
 
         bool IsHostileTarget(Actor* a_actor) {
@@ -188,16 +195,6 @@ namespace GTS::Ext {
             Actor* actorCombatTarget = a_actor->GetActorRuntimeData().currentCombatTarget.get().get();
             Actor* playerCombatTarget = player->GetActorRuntimeData().currentCombatTarget.get().get();
             return actorCombatTarget == player || playerCombatTarget == a_actor;
-        }
-
-        float ComputeActionFitLimit(float a_playerScale) {
-            const float playerScale = std::max(a_playerScale, ACTION_FIT_RESULT_MIN);
-            if (playerScale >= ACTION_FIT_STRICTEST_THRESHOLD) {
-                return ACTION_FIT_RESULT_MAX;
-            }
-
-            const float actionLimit = playerScale / ACTION_FIT_STRICTEST_THRESHOLD;
-            return std::clamp(actionLimit, ACTION_FIT_RESULT_MIN, ACTION_FIT_RESULT_MAX);
         }
 
         bool IsAnimalTarget(Actor* a_actor) {
@@ -224,6 +221,75 @@ namespace GTS::Ext {
             return a_actor && !a_actor->IsPlayerRef() && GTS::IsMechanical(a_actor);
         }
 
+        bool IsUndeadTarget(Actor* a_actor) {
+            return a_actor && !a_actor->IsPlayerRef() &&
+                Runtime::HasKeyword(a_actor, Runtime::KYWD.UndeadKeyword) &&
+                !GTS::IsHuman(a_actor);
+        }
+
+        bool IsOtherTarget(Actor* a_actor) {
+            return a_actor && !a_actor->IsPlayerRef();
+        }
+
+        bool ResolvePerActorPersistentOverride(Actor* a_actor, ResolvedSizeLimitRule& a_out) {
+            if (!a_actor || Config::Balance.bBalanceMode) {
+                return false;
+            }
+            const auto* data = Persistent::GetActorData(a_actor);
+            if (!data) {
+                return false;
+            }
+
+            const auto mode = static_cast<LActorSizeLimitOverrideMode_t>(data->iSizeLimitOverrideMode);
+            if (mode == LActorSizeLimitOverrideMode_t::kFixedLimit) {
+                a_out.HasOverrideLimit = true;
+                a_out.LockToNatural = false;
+                a_out.AllowTemporaryBonuses = AllowFixedLimitTemporaryBonuses(a_actor);
+                a_out.FromActorOverride = true;
+                a_out.OverrideLimit = std::clamp(data->fSizeLimitOverrideValue, kSizeOverrideMin, kSizeOverrideMax);
+                return true;
+            }
+            if (mode == LActorSizeLimitOverrideMode_t::kUnlimited) {
+                a_out.HasOverrideLimit = true;
+                a_out.LockToNatural = false;
+                a_out.AllowTemporaryBonuses = true;
+                a_out.FromActorOverride = true;
+                a_out.OverrideLimit = kSizeOverrideMax;
+                return true;
+            }
+            return false;
+        }
+
+        const char* RuleTargetDisplayName(LSizeLimitRuleTarget_t a_target) {
+            switch (a_target) {
+                case LSizeLimitRuleTarget_t::kPlayer: return "玩家";
+                case LSizeLimitRuleTarget_t::kFollower: return "追随者";
+                case LSizeLimitRuleTarget_t::kHostile: return "敌对目标";
+                case LSizeLimitRuleTarget_t::kImportant: return "重要角色";
+                case LSizeLimitRuleTarget_t::kHumanoidNPC: return "普通人形 NPC";
+                case LSizeLimitRuleTarget_t::kAnimal: return "动物";
+                case LSizeLimitRuleTarget_t::kCreature: return "怪物 / Creature";
+                case LSizeLimitRuleTarget_t::kDragon: return "龙";
+                case LSizeLimitRuleTarget_t::kGiantMammoth: return "巨人 / 猛犸";
+                case LSizeLimitRuleTarget_t::kMechanical: return "机械 / 矮人造物";
+                case LSizeLimitRuleTarget_t::kUndead: return "不死族";
+                case LSizeLimitRuleTarget_t::kOther: return "其他（兜底）";
+                default: return "未知分类";
+            }
+        }
+
+        const char* RuleModeDisplayName(LSizeLimitRuleMode_t a_mode) {
+            switch (a_mode) {
+                case LSizeLimitRuleMode_t::kNaturalCeiling: return "自然体型封顶";
+                case LSizeLimitRuleMode_t::kNaturalLock: return "锁定自然体型";
+                case LSizeLimitRuleMode_t::kFixedLimit: return "固定上限";
+                case LSizeLimitRuleMode_t::kActionFit: return "动作适应";
+                case LSizeLimitRuleMode_t::kSystemAuto: return "原系统自动";
+                case LSizeLimitRuleMode_t::kUnlimited: return "无限";
+                default: return "未知模式";
+            }
+        }
+
     }
 
     bool ActorMatchesSizeLimitRuleTarget(Actor* a_actor, LSizeLimitRuleTarget_t a_target) {
@@ -248,6 +314,10 @@ namespace GTS::Ext {
                 return IsGiantMammothTarget(a_actor);
             case LSizeLimitRuleTarget_t::kMechanical:
                 return IsMechanicalTarget(a_actor);
+            case LSizeLimitRuleTarget_t::kUndead:
+                return IsUndeadTarget(a_actor);
+            case LSizeLimitRuleTarget_t::kOther:
+                return IsOtherTarget(a_actor);
             default:
                 return false;
         }
@@ -270,7 +340,12 @@ namespace GTS::Ext {
     }
 
     void NormalizeSizeLimitRules() {
-        for (auto& rule : Config::Extensions.SizeLimit.Rules) {
+        auto& limitCfg = Config::Extensions.SizeLimit;
+        if (!magic_enum::enum_cast<LActionFitThresholdMode_t>(limitCfg.sActionFitThresholdMode).has_value()) {
+            limitCfg.sActionFitThresholdMode = EnumName(LActionFitThresholdMode_t::kVoreGrab);
+        }
+        limitCfg.fActionFitExtraShrink = std::clamp(limitCfg.fActionFitExtraShrink, 0.0f, ACTION_FIT_EXTRA_SHRINK_MAX);
+        for (auto& rule : limitCfg.Rules) {
             NormalizeSizeLimitRule(rule);
         }
         InvalidateSizeLimitRulesCache();
@@ -284,15 +359,60 @@ namespace GTS::Ext {
         return Config::Extensions.SizeLimit.bEnabled && !Config::Balance.bBalanceMode;
     }
 
-    float GetActionCompatibleSizeLimit() {
+    bool IsActorLockedToNaturalScale(Actor* a_actor) {
+        if (!a_actor || a_actor->IsDead()) {
+            return false;
+        }
+        return ResolveSizeLimitRuleForActor(a_actor).LockToNatural;
+    }
+
+    float GetActionCompatibleSizeLimit(Actor* a_target) {
         Actor* player = PlayerCharacter::GetSingleton();
+        const float naturalCap = a_target
+            ? std::max(get_natural_scale(a_target, true), kSizeOverrideMin)
+            : 1.0f;
+
         if (!player) {
-            return ACTION_FIT_RESULT_MAX;
+            return naturalCap;
         }
 
-        const float baseLimit = ComputeActionFitLimit(get_visual_scale(player));
+        const float playerVisual = std::max(get_visual_scale(player), kSizeOverrideMin);
+        const float playerBB = std::max(GetSizeFromBoundingBox(player), 0.1f);
+        const float targetBB = a_target ? std::max(GetSizeFromBoundingBox(a_target), 0.1f) : 1.0f;
+
+        const float baseGiantScale = playerVisual * playerBB;
+        const bool includeCalamity = Config::Extensions.SizeLimit.bActionFitIncludeCalamity;
+        const float voreGiantScale = baseGiantScale +
+            (includeCalamity && TinyCalamityActive(player) ? 10.2f : 0.0f);
+
+        const float voreThreshold = Action_Vore + ACTION_FIT_THRESHOLD_EPS;
+        const float crushBase = includeCalamity
+            ? GetEffectiveCrushThreshold(player, 1.0f)
+            : GetBaseCrushThreshold();
+        const float crushThreshold = std::max(crushBase, 0.5f) + ACTION_FIT_THRESHOLD_EPS;
+
+        const float voreLimit = voreGiantScale / (voreThreshold * targetBB);
+        const float crushLimit = baseGiantScale / (crushThreshold * targetBB);
+
+        float rawLimit = voreLimit;
+        switch (GetActionFitThresholdMode()) {
+            case LActionFitThresholdMode_t::kVoreGrab:
+                rawLimit = voreLimit;
+                break;
+            case LActionFitThresholdMode_t::kCrushThreshold:
+                rawLimit = crushLimit;
+                break;
+            case LActionFitThresholdMode_t::kMaxVoreOrCrush:
+                rawLimit = std::min(voreLimit, crushLimit);
+                break;
+            default:
+                rawLimit = voreLimit;
+                break;
+        }
+
+        const float cappedBase = std::clamp(rawLimit, kSizeOverrideMin, naturalCap);
         const float extraShrink = std::clamp(Config::Extensions.SizeLimit.fActionFitExtraShrink, 0.0f, ACTION_FIT_EXTRA_SHRINK_MAX);
-        return std::clamp(baseLimit - extraShrink, ACTION_FIT_RESULT_MIN, ACTION_FIT_RESULT_MAX);
+        return std::clamp(cappedBase - extraShrink, kSizeOverrideMin, naturalCap);
     }
 
     ResolvedSizeLimitRule ResolveSizeLimitRuleForActor(Actor* a_actor) {
@@ -301,36 +421,50 @@ namespace GTS::Ext {
             return resolved;
         }
 
+        // Highest priority: per-actor persistent override configured in DataEditorUI.
+        if (ResolvePerActorPersistentOverride(a_actor, resolved)) {
+            return resolved;
+        }
+
+        if (!SizeLimitRulesActive()) {
+            return resolved;
+        }
+
         for (const auto& rule : GetParsedRules()) {
             if (!ActorMatchesSizeLimitRuleTarget(a_actor, rule.Target)) {
                 continue;
             }
-            if (rule.CombatOnly && RuleTargetSupportsCombatOnly(rule.Target) && !a_actor->IsInCombat()) {
+            if (rule.CombatOnly && !a_actor->IsInCombat()) {
                 continue;
             }
 
             switch (rule.Mode) {
                 case LSizeLimitRuleMode_t::kNaturalCeiling:
                     resolved.HasOverrideLimit = true;
+                    resolved.AllowTemporaryBonuses = false;
                     resolved.OverrideLimit = std::max(get_natural_scale(a_actor, true), kSizeOverrideMin);
                     return resolved;
                 case LSizeLimitRuleMode_t::kNaturalLock:
                     resolved.HasOverrideLimit = true;
                     resolved.LockToNatural = true;
+                    resolved.AllowTemporaryBonuses = false;
                     resolved.OverrideLimit = std::max(get_natural_scale(a_actor, true), kSizeOverrideMin);
                     return resolved;
                 case LSizeLimitRuleMode_t::kFixedLimit:
                     resolved.HasOverrideLimit = true;
+                    resolved.AllowTemporaryBonuses = AllowFixedLimitTemporaryBonuses(a_actor);
                     resolved.OverrideLimit = std::clamp(rule.Value, kSizeOverrideMin, kSizeOverrideMax);
                     return resolved;
                 case LSizeLimitRuleMode_t::kActionFit:
                     resolved.HasOverrideLimit = true;
-                    resolved.OverrideLimit = GetActionCompatibleSizeLimit();
+                    resolved.AllowTemporaryBonuses = false;
+                    resolved.OverrideLimit = GetActionCompatibleSizeLimit(a_actor);
                     return resolved;
                 case LSizeLimitRuleMode_t::kSystemAuto:
                     return resolved;
                 case LSizeLimitRuleMode_t::kUnlimited:
                     resolved.HasOverrideLimit = true;
+                    resolved.AllowTemporaryBonuses = true;
                     resolved.OverrideLimit = kSizeOverrideMax;
                     return resolved;
                 default:
@@ -346,49 +480,123 @@ namespace GTS::Ext {
         return resolved.HasOverrideLimit ? resolved.OverrideLimit : 0.0f;
     }
 
-    void UpdateSizeOverrideRestore(Actor* a_actor, TransientActorData* a_transient, float a_overrideLimit, bool a_overrideActive) {
+    std::string DescribeActiveSizeLimitForActor(Actor* a_actor) {
+        if (!a_actor) {
+            return "无目标";
+        }
+        if (Config::Balance.bBalanceMode) {
+            return "平衡模式接管（原系统）";
+        }
+        if (const auto* data = Persistent::GetActorData(a_actor)) {
+            const auto mode = static_cast<LActorSizeLimitOverrideMode_t>(data->iSizeLimitOverrideMode);
+            if (mode == LActorSizeLimitOverrideMode_t::kFixedLimit) {
+                return fmt::format("单角色覆盖：固定上限 {:.2f}x", std::clamp(data->fSizeLimitOverrideValue, kSizeOverrideMin, kSizeOverrideMax));
+            }
+            if (mode == LActorSizeLimitOverrideMode_t::kUnlimited) {
+                return "单角色覆盖：无限";
+            }
+        }
+        if (!SizeLimitRulesActive()) {
+            return "原系统（体型上限规则未启用）";
+        }
+
+        std::size_t index = 0;
+        for (const auto& rule : GetParsedRules()) {
+            ++index;
+            if (!ActorMatchesSizeLimitRuleTarget(a_actor, rule.Target)) {
+                continue;
+            }
+            if (rule.CombatOnly && !a_actor->IsInCombat()) {
+                continue;
+            }
+            return fmt::format(
+                "全局规则 #{}：{}{} - {}",
+                index,
+                RuleTargetDisplayName(rule.Target),
+                rule.CombatOnly ? "[仅战斗]" : "",
+                RuleModeDisplayName(rule.Mode)
+            );
+        }
+        return "原系统（未命中全局规则）";
+    }
+
+    void UpdateSizeOverrideRestore(
+        Actor* a_actor,
+        TransientActorData* a_transient,
+        float a_overrideLimit,
+        bool a_overrideActive,
+        float a_effectiveMaxLimit
+    ) {
         if (!a_actor || !a_transient) {
             return;
         }
 
-        if (!a_overrideActive) {
+        // Never auto-inflate dead corpses when combat-only rules drop off.
+        if (a_actor->IsDead()) {
             a_transient->SizeOverrideLastRawLimit = 0.0f;
             a_transient->SizeOverrideRestoreTargetScale = 0.0f;
+            a_transient->SizeOverrideLastTrackedTargetScale = 0.0f;
             a_transient->SizeOverrideRestoreActive = false;
             return;
         }
 
         const float currentTargetScale = get_target_scale(a_actor);
-        const bool limitIncreased = a_transient->SizeOverrideLastRawLimit > kSizeOverrideMin &&
-            a_overrideLimit > a_transient->SizeOverrideLastRawLimit + kSizeOverrideRestoreEps;
+        const bool wasActive = a_transient->SizeOverrideLastRawLimit >= kSizeOverrideMin;
+        const float lastRawLimit = a_transient->SizeOverrideLastRawLimit;
 
-        // Remember the pre-clamp target, but only restore once when the configured limit grows.
-        if (currentTargetScale > a_overrideLimit + kSizeOverrideRestoreEps) {
-            const float restoreTarget = std::min(currentTargetScale, SIZE_OVERRIDE_RESTORE_MAX);
-            if (restoreTarget > a_overrideLimit + kSizeOverrideRestoreEps) {
-                a_transient->SizeOverrideRestoreTargetScale = std::max(a_transient->SizeOverrideRestoreTargetScale, restoreTarget);
-                a_transient->SizeOverrideRestoreActive = true;
+        // If something outside the size-limit clamp (e.g. player shrink spell) shrank the actor
+        // strictly below the previous limit, respect the manual shrink and cancel automatic restore.
+        if (a_transient->SizeOverrideRestoreActive && wasActive) {
+            if (currentTargetScale < lastRawLimit - MANUAL_SHRINK_DETECT_EPS &&
+                currentTargetScale < a_transient->SizeOverrideLastTrackedTargetScale - kSizeOverrideRestoreEps) {
+                a_transient->SizeOverrideRestoreTargetScale = 0.0f;
+                a_transient->SizeOverrideRestoreActive = false;
             }
         }
 
-        if (limitIncreased && a_transient->SizeOverrideRestoreActive) {
-            const float restoredTarget = std::min(
-                std::min(a_transient->SizeOverrideRestoreTargetScale, a_overrideLimit),
-                SIZE_OVERRIDE_RESTORE_MAX
-            );
+        if (!a_overrideActive) {
+            if (a_transient->SizeOverrideRestoreActive) {
+                const float restoreCeiling = std::max(a_effectiveMaxLimit, kSizeOverrideMin);
+                const float restoredTarget = std::min(a_transient->SizeOverrideRestoreTargetScale, restoreCeiling);
+                if (restoredTarget > currentTargetScale + kSizeOverrideRestoreEps) {
+                    set_target_scale(a_actor, restoredTarget);
+                }
+            }
+            a_transient->SizeOverrideLastRawLimit = 0.0f;
+            a_transient->SizeOverrideRestoreTargetScale = 0.0f;
+            a_transient->SizeOverrideRestoreActive = false;
+            a_transient->SizeOverrideLastTrackedTargetScale = get_target_scale(a_actor);
+            return;
+        }
 
+        const bool limitIncreased = wasActive &&
+            a_overrideLimit > lastRawLimit + kSizeOverrideRestoreEps;
+        const bool limitActivatedOrTightened = !wasActive ||
+            a_overrideLimit < lastRawLimit - kSizeOverrideRestoreEps;
+
+        // Record the pre-clamp scale only when the override rule activates or tightens and actually clamps the actor.
+        // Avoid falsely recording temporary potion/butt-crush overshoot when the rule limit itself has not changed.
+        const float activeClampCeiling = std::max(a_overrideLimit, a_effectiveMaxLimit);
+        if (limitActivatedOrTightened && currentTargetScale > activeClampCeiling + kSizeOverrideRestoreEps) {
+            const float clampedRestore = std::clamp(currentTargetScale, kSizeOverrideMin, kSizeOverrideMax);
+            a_transient->SizeOverrideRestoreTargetScale = std::max(a_transient->SizeOverrideRestoreTargetScale, clampedRestore);
+            a_transient->SizeOverrideRestoreActive = true;
+        }
+
+        if (limitIncreased && a_transient->SizeOverrideRestoreActive) {
+            const float restoredTarget = std::min(a_transient->SizeOverrideRestoreTargetScale, a_overrideLimit);
             if (restoredTarget > currentTargetScale + kSizeOverrideRestoreEps) {
                 set_target_scale(a_actor, restoredTarget);
             }
 
-            if (restoredTarget + kSizeOverrideRestoreEps >= a_transient->SizeOverrideRestoreTargetScale ||
-                a_overrideLimit + kSizeOverrideRestoreEps >= SIZE_OVERRIDE_RESTORE_MAX) {
+            if (restoredTarget + kSizeOverrideRestoreEps >= a_transient->SizeOverrideRestoreTargetScale) {
                 a_transient->SizeOverrideRestoreTargetScale = 0.0f;
                 a_transient->SizeOverrideRestoreActive = false;
             }
         }
 
         a_transient->SizeOverrideLastRawLimit = a_overrideLimit;
+        a_transient->SizeOverrideLastTrackedTargetScale = get_target_scale(a_actor);
     }
 
 }

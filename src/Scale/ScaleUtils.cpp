@@ -1,5 +1,6 @@
 
 #include "Config/Config.hpp"
+#include "Extensions/SizeLimitRules.hpp"
 
 #include "Managers/GTSSizeManager.hpp"
 #include "Managers/HighHeel.hpp"
@@ -53,6 +54,12 @@ namespace GTS {
 
 			float target = get_target_scale(giant);
 			float max_scale = get_max_scale(giant);
+			if (amt < 0.0f && Ext::IsActorLockedToNaturalScale(giant)) {
+				const float natural_scale = std::max(get_natural_scale(giant, true), 0.0075f);
+				if (target + amt < natural_scale) {
+					amt = std::min(0.0f, natural_scale - target);
+				}
+			}
 			if (target < max_scale || amt < 0) {
 				amt /= game_getactorscale(giant);
 				Persistent->fTargetScale += amt;

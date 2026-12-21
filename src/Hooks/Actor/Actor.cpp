@@ -115,6 +115,7 @@ namespace Hooks {
 		static bhkCharacterController* thunk(RE::Actor* a_this, float a_arg2, const RE::NiPoint3& a_position) {
 
 			float bonus = 1.0f;
+			bool pauseHorizontal = false;
 
 			{
 				//This function is responsible for the resulting movement vector and applies to all actors.
@@ -123,9 +124,25 @@ namespace Hooks {
 				if (a_this && a_this->Get3D1(false) && !a_this->IsInKillMove()) {
 					bonus = AttributeManager::AlterMovementSpeed(a_this);
 				}
+				if (a_this && !a_this->IsPlayerRef()) {
+					if (TransientActorData* data = Transient::GetActorData(a_this)) {
+						if (data->RecallPauseTimer.Gate() && !Ext::IsStompAssistActive(a_this)) {
+							pauseHorizontal = true;
+						}
+					}
+				}
 			}
 
-			return func(a_this, a_arg2, a_position * bonus);
+			RE::NiPoint3 movement = a_position * bonus;
+			if (pauseHorizontal) {
+				movement.x = 0.0f;
+				movement.y = 0.0f;
+				if (movement.z > 0.0f) {
+					movement.z = 0.0f;
+				}
+			}
+
+			return func(a_this, a_arg2, movement);
 
 		}
 		
@@ -193,9 +210,6 @@ namespace Hooks {
 				if (!a_actor) return;
 
 				if (TransientActorData* data = Transient::GetActorData(a_actor)) {
-					if (data->RecallPauseTimer.Gate() && !Ext::IsStompAssistActive(a_actor)) {
-						return;
-					}
 					if (FurnitureManager::ValidActor(a_actor) && data->BlockMovementTimer.Gate()) {
 						return;
 					}

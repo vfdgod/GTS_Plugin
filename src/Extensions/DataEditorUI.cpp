@@ -1,11 +1,13 @@
 #include "Extensions/DataEditorUI.hpp"
 #include "Extensions/ShrinkRecall.hpp"
+#include "Extensions/SizeLimitRules.hpp"
 
 #include "Config/Config.hpp"
 #include "Data/Persistent.hpp"
 #include "Data/Runtime.hpp"
 #include "Data/Transient.hpp"
 #include "Managers/Animation/Utils/CooldownManager.hpp"
+#include "Managers/MaxSizeManager.hpp"
 #include "Scale/Scale.hpp"
 #include "Systems/Events/EventDispatcher.hpp"
 #include "UI/Controls/Button.hpp"
@@ -351,17 +353,78 @@ namespace GTS::Ext {
             }
         }
 
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
-        if (ImGui::InputFloat("角色最大上限 (fMaxScale)", &data->fMaxScale, 1.0f, 10.0f, "%.2fx")) {
-            data->fMaxScale = std::clamp(data->fMaxScale, 0.05f, 1000000.0f);
+        ImGui::TextDisabled("当前上限来源：%s", DescribeActiveSizeLimitForActor(target).c_str());
+
+        auto overrideMode = static_cast<LActorSizeLimitOverrideMode_t>(data->iSizeLimitOverrideMode);
+        if (static_cast<uint8_t>(overrideMode) >= static_cast<uint8_t>(LActorSizeLimitOverrideMode_t::kTotal)) {
+            overrideMode = LActorSizeLimitOverrideMode_t::kFollowRules;
+            data->iSizeLimitOverrideMode = 0;
         }
+        auto getOverrideModeLabel = [](LActorSizeLimitOverrideMode_t a_mode) -> const char* {
+            switch (a_mode) {
+                case LActorSizeLimitOverrideMode_t::kFollowRules: return "跟随全局规则";
+                case LActorSizeLimitOverrideMode_t::kFixedLimit: return "自定义固定上限";
+                case LActorSizeLimitOverrideMode_t::kUnlimited: return "无限";
+                default: return "跟随全局规则";
+            }
+        };
+
+        bool actorLimitChanged = false;
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10.0f);
+        if (ImGui::BeginCombo("单角色上限覆盖##ActorLimitMode", getOverrideModeLabel(overrideMode))) {
+            for (uint8_t rawMode = 0; rawMode < static_cast<uint8_t>(LActorSizeLimitOverrideMode_t::kTotal); ++rawMode) {
+                const auto candidate = static_cast<LActorSizeLimitOverrideMode_t>(rawMode);
+                const bool selected = candidate == overrideMode;
+                if (ImGui::Selectable(getOverrideModeLabel(candidate), selected)) {
+                    data->iSizeLimitOverrideMode = rawMode;
+                    overrideMode = candidate;
+                    actorLimitChanged = true;
+                }
+                if (selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGuiEx::Tooltip(
+            "持久化保存到存档，优先级高于全局「体型上限规则」。\n"
+            "- 跟随全局规则：交回全局分类规则或原系统管理。\n"
+            "- 自定义固定上限：为该角色单独锁定最大体型（玩家/随从仍保留药水/附魔/臀压临时加成，其他 NPC 严格封顶）。\n"
+            "- 无限：解除该角色的上限限制。"
+        );
         ImGui::SameLine();
-        if (ImGuiEx::Button("默认##MaxDefault")) {
-            data->fMaxScale = 65535.0f;
+        if (ImGuiEx::Button("跟随规则##MaxFollow")) {
+            data->iSizeLimitOverrideMode = static_cast<uint8_t>(LActorSizeLimitOverrideMode_t::kFollowRules);
+            overrideMode = LActorSizeLimitOverrideMode_t::kFollowRules;
+            actorLimitChanged = true;
         }
         ImGui::SameLine();
         if (ImGuiEx::Button("无限##MaxInf")) {
-            data->fMaxScale = 1000000.0f;
+            data->iSizeLimitOverrideMode = static_cast<uint8_t>(LActorSizeLimitOverrideMode_t::kUnlimited);
+            overrideMode = LActorSizeLimitOverrideMode_t::kUnlimited;
+            actorLimitChanged = true;
+        }
+
+        if (overrideMode == LActorSizeLimitOverrideMode_t::kFixedLimit) {
+            float limitVal = std::clamp(data->fSizeLimitOverrideValue, kSizeOverrideMin, kSizeOverrideMax);
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
+            if (ImGui::InputFloat("自定义上限##ActorLimitVal", &limitVal, 0.25f, 1.0f, "%.2fx", ImGuiInputTextFlags_AutoSelectAll)) {
+                data->fSizeLimitOverrideValue = std::clamp(limitVal, kSizeOverrideMin, kSizeOverrideMax);
+                actorLimitChanged = true;
+            }
+            ImGui::SameLine();
+            ImGui::TextDisabled("范围 %.2fx ~ %.0fx（绝对体型）", kSizeOverrideMin, kSizeOverrideMax);
+        }
+
+        if (actorLimitChanged) {
+            if (overrideMode == LActorSizeLimitOverrideMode_t::kFixedLimit) {
+                data->fMaxScale = std::clamp(data->fSizeLimitOverrideValue, kSizeOverrideMin, kSizeOverrideMax);
+            } else if (overrideMode == LActorSizeLimitOverrideMode_t::kUnlimited) {
+                data->fMaxScale = kSizeOverrideMax;
+            }
+            QueueActorTask(target, [](Actor* a_actor) {
+                UpdateMaxScale(a_actor);
+            });
         }
 
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);

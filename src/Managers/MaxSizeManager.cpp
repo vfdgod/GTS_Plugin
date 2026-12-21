@@ -162,17 +162,19 @@ namespace GTS {
         float OverrideLimit = 0.0f;
         bool HasOverrideLimit = false;
         bool LockToNatural = false;
+        bool AllowTemporaryBonuses = true;
 
-        if (Ext::SizeLimitRulesActive()) {
-            const auto resolvedRule = Ext::ResolveSizeLimitRuleForActor(a_actor);
+        const auto resolvedRule = Ext::ResolveSizeLimitRuleForActor(a_actor);
+        if (resolvedRule.HasOverrideLimit) {
             OverrideLimit = resolvedRule.OverrideLimit;
             LockToNatural = resolvedRule.LockToNatural;
-            if (resolvedRule.HasOverrideLimit && OverrideLimit > Ext::kSizeOverrideMin) {
+            AllowTemporaryBonuses = resolvedRule.AllowTemporaryBonuses;
+            if (OverrideLimit >= Ext::kSizeOverrideMin) {
                 TotalLimit = OverrideLimit;
                 HasOverrideLimit = true;
             }
         }
-        else if (IsSizeUnlocked()) {
+        else if (!Ext::SizeLimitRulesActive() && IsSizeUnlocked()) {
             float LegacyOverride = 0.0f;
             if (a_actor->IsPlayerRef()) {
                 LegacyOverride = Config::Balance.fMaxPlayerSizeOverride;
@@ -189,17 +191,19 @@ namespace GTS {
             }
         }
 
-		Ench_Potions_ApplyBonuses(a_actor, TotalLimit); // Apply after size override, else Butt Crush growth won't be able to surpass size limit for example
+        if (AllowTemporaryBonuses) {
+		    Ench_Potions_ApplyBonuses(a_actor, TotalLimit); // Apply after size override when allowed (e.g. Butt Crush growth on player/followers)
+        }
 
-		if (get_max_scale(a_actor) < TotalLimit + Endless || get_max_scale(a_actor) > TotalLimit + Endless) {
+		if (std::abs(get_max_scale(a_actor) - TotalLimit) > Ext::kSizeOverrideRestoreEps || Endless > 0.0f) {
 			set_max_scale(a_actor, TotalLimit);
 		}
 
-        if (LockToNatural && get_target_scale(a_actor) < NaturalScale - Ext::kSizeOverrideRestoreEps) {
+        if (LockToNatural && !a_actor->IsDead() && get_target_scale(a_actor) < NaturalScale - Ext::kSizeOverrideRestoreEps) {
             set_target_scale(a_actor, NaturalScale);
         }
 
-        Ext::UpdateSizeOverrideRestore(a_actor, Transient::GetActorData(a_actor), OverrideLimit, HasOverrideLimit);
+        Ext::UpdateSizeOverrideRestore(a_actor, Transient::GetActorData(a_actor), OverrideLimit, HasOverrideLimit, TotalLimit);
 		
     }
 
@@ -281,12 +285,15 @@ namespace GTS {
 	}
 
 	void VisualScale_CheckForSizeAdjustment(Actor* actor, float& ScaleMult) {
-		if (Ext::SizeLimitRulesActive()) {
-			const float SizeLimit = Ext::GetConfiguredSizeLimitForActor(actor);
-			if (SizeLimit > Ext::kSizeOverrideMin) {
+		const auto resolvedRule = Ext::ResolveSizeLimitRuleForActor(actor);
+		if (resolvedRule.HasOverrideLimit) {
+			if (resolvedRule.OverrideLimit >= Ext::kSizeOverrideMin) {
 				const float NaturalScale = std::max(get_natural_scale(actor, true), 0.001f);
-				ScaleMult = std::clamp(SizeLimit / NaturalScale, 0.0f, 1.0f);
+				ScaleMult = std::clamp(resolvedRule.OverrideLimit / NaturalScale, 0.0f, 1.0f);
 			}
+			return;
+		}
+		if (Ext::SizeLimitRulesActive()) {
 			return;
 		}
 		if (IsSizeUnlocked()) {
