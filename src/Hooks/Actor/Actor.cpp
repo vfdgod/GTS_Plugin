@@ -232,37 +232,21 @@ namespace Hooks {
 	//FUN_14065b900 -> SE
 	//FUN_1406ee680 -> AE
 	//Intercept and modify Movement::TypeData when its copied from the AI process data to anywhere else
+	//NOTE: Modify the destination copy after func() rather than mutating HighProcessData in-place,
+	//otherwise repeated reads compound std::lerp(run, walk, t) down to walk speed permanently.
 	struct MovementTypeData_Copy_1 {
 
 		static bool thunk(RE::AIProcess* a_process_src, RE::Movement::TypeData* a_typeData_dst) {
 
-			if (RE::HighProcessData* hi = a_process_src->high) {
+			const bool copied = func(a_process_src, a_typeData_dst);
+			if (copied && a_process_src && a_typeData_dst) {
 				if (RE::Actor* actor = a_process_src->GetUserData()) {
 					if (AllowMovementEdits(actor)) {
-						AdjustData(actor, reinterpret_cast<RE::Movement::TypeData*>(reinterpret_cast<std::byte*>(hi) + 0xF0));
+						AdjustData(actor, a_typeData_dst);
 					}
 				}
 			}
-			return func(a_process_src, a_typeData_dst);
-		}
-
-		FUNCTYPE_DETOUR func;
-	};
-
-	//FUN_14065ca40 -> SE
-	//FUN_1406ef990 -> AE
-	//Intercept and modify Movement::TypeData when its copied a given typedata* to the value held by AIProcess->HighData
-	struct MovementTypeData_Copy_2 {
-
-		static void thunk(RE::AIProcess* a_process_dst, RE::Movement::TypeData* a_typeData_src) {
-
-			if (RE::Actor* actor = a_process_dst->GetUserData()) {
-				if (AllowMovementEdits(actor)) {
-					AdjustData(actor, a_typeData_src);
-				}
-			}
-
-			return func(a_process_dst, a_typeData_src);
+			return copied;
 		}
 
 		FUNCTYPE_DETOUR func;
@@ -314,9 +298,8 @@ namespace Hooks {
 
 		logger::info("Installing AIProcess MovementSpeed Clamp Detours...");
 
-		//Movementspeed Clamp hooks
+		//Movementspeed Clamp hook (only adjust output copy so HighProcessData keeps pristine base speeds)
 		stl::write_detour<MovementTypeData_Copy_1>(RelocationIDEx(38543, 39554, 39554, NULL));
-		stl::write_detour<MovementTypeData_Copy_2>(RelocationIDEx(38576, 39601, 39601, NULL));
 
 		logger::info("Installing MovementDelta Furniture Pause Hook...");
 		
