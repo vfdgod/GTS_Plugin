@@ -20,7 +20,7 @@ namespace GTS {
 	NiPoint3 GetAggregateBoneTarget(RE::Actor* a_actor);
 	void SetCameraNearFarPlanes(float a_ActorScale);
 
-	BoneTarget GetBoneTargets(CameraTracking Camera_Anim, LCameraTrackBone_t Camera_MCM);
+	BoneTarget GetBoneTargets(CameraTracking Camera_Anim, LCameraTrackBone_t Camera_MCM, Actor* a_actor = nullptr);
 
 	NiCamera* GetNiCamera();
 

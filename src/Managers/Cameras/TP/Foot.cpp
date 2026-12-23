@@ -1,6 +1,7 @@
 #include "Managers/Cameras/TP/Foot.hpp"
 #include "Managers/Cameras/CamUtil.hpp"
 #include "Managers/HighHeel.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 namespace {
 	constexpr float OFFSET = 0.24f * 70.0f; // About 24cm up
@@ -32,7 +33,7 @@ namespace GTS {
 		auto player = GetCameraActor();
 		float playerScale = get_visual_scale(player);
 
-		NiPoint3 lookAt = ComputeLookAt(ZoomIn_LookAt_BothFeet); // float is zoom scale
+		NiPoint3 lookAt = ComputeLookAt(Ext::MaleCamera::GetFootCameraZoomScale(player, ZoomIn_LookAt_BothFeet)); // float is zoom scale
 
 		NiPoint3 footPos = this->GetFootPos();
 

@@ -5,6 +5,7 @@
 #include "API/SmoothCam.hpp"
 
 #include "Config/Config.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 #include "Systems/Rays/raycast.hpp"
 #include "Systems/Rays/Camera/CameraCollision.hpp"
@@ -188,6 +189,11 @@ namespace GTS {
 			}
 
 			offset += this->SpringSmoothOffset.value;
+			{
+				Actor* cameraActor = GetCameraActor();
+				const bool isNormalOrAlt = (this->TrackedState == &this->CamStateNormal || this->TrackedState == &this->CamStateAlt);
+				offset += Ext::MaleCamera::UpdateAndGetCameraOffset(cameraActor ? cameraActor : player, isNormalOrAlt, IsCurrentlyCrawling);
+			}
 			this->SpringSmoothScale.target = scale;
 
 			if (IsInAnyGTSKillMove()) {} // KillMoveHelper.cpp handles it instead
@@ -338,6 +344,7 @@ namespace GTS {
 		CamStateFootL.SpringSmoothedBonePos = Spring3(NiPoint3(0.0f, 0.0f, 0.0f), 0.5f);
 
 		ManualEditOffsets = { 0,0,0 };
+		Ext::MaleCamera::Reset();
 
 		TrackedState = nullptr;
 		TransitionState.reset(nullptr);

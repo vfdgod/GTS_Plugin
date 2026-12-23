@@ -395,6 +395,14 @@ namespace GTS::Ext {
 
         ext.CrushThreshold.fBaseSizeDiff = SanitizeFiniteClamp(ext.CrushThreshold.fBaseSizeDiff, 10.0f, 0.5f, 100.0f);
 
+        ext.MaleCamera.fStandOffsetX = SanitizeFiniteClamp(ext.MaleCamera.fStandOffsetX, 0.0f, -40.0f, 40.0f);
+        ext.MaleCamera.fStandOffsetY = SanitizeFiniteClamp(ext.MaleCamera.fStandOffsetY, -14.0f, -60.0f, 40.0f);
+        ext.MaleCamera.fStandOffsetZ = SanitizeFiniteClamp(ext.MaleCamera.fStandOffsetZ, 8.0f, -30.0f, 40.0f);
+        ext.MaleCamera.fCrawlOffsetY = SanitizeFiniteClamp(ext.MaleCamera.fCrawlOffsetY, -12.0f, -60.0f, 40.0f);
+        ext.MaleCamera.fCrawlOffsetZ = SanitizeFiniteClamp(ext.MaleCamera.fCrawlOffsetZ, 6.0f, -30.0f, 40.0f);
+        ext.MaleCamera.fBoneTrackZoomMult = SanitizeFiniteClamp(ext.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.80f, 2.00f);
+        ext.MaleCamera.fKillMoveDistMult = SanitizeFiniteClamp(ext.MaleCamera.fKillMoveDistMult, 1.18f, 0.80f, 2.00f);
+
         NormalizeSizeLimitRules();
     }
 

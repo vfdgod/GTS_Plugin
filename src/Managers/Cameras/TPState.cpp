@@ -33,6 +33,20 @@ namespace GTS {
 				if (player) {
 					auto rootModel = player->Get3D(false);
 					if (rootModel) {
+						std::vector<NiAVObject*> bones = {};
+						for (auto bone_name: boneTarget.boneNames) {
+							auto node = find_node(player, bone_name);
+							if (node) {
+								bones.push_back(node);
+							} else {
+								logger::trace("Bone not found for camera target: {}", bone_name);
+							}
+						}
+
+						if (bones.empty()) {
+							return pos;
+						}
+
 						auto playerTrans = rootModel->world;
 						playerTrans.scale = rootModel->parent ? rootModel->parent->world.scale : 1.0f;  // Only do translation/rotation
 						auto transform = playerTrans.Invert();
@@ -42,16 +56,6 @@ namespace GTS {
 						this->SpringSmoothedBonePos.halflife = Modify_HalfLife();
 						this->SpringSmoothScale.target = scale;
 						pos += localLookAt * -1 * this->SpringSmoothScale.value;
-
-						std::vector<NiAVObject*> bones = {};
-						for (auto bone_name: boneTarget.boneNames) {
-							auto node = find_node(player, bone_name);
-							if (node) {
-								bones.push_back(node);
-							} else {
-								logger::error("Bone not found for camera target: {}", bone_name);
-							}
-						}
 
 						NiPoint3 bonePos = NiPoint3();
 						auto bone_count = bones.size();

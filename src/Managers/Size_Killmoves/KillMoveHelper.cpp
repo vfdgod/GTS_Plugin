@@ -16,6 +16,7 @@
 #include "Utils/DifficultyUtils.hpp"
 #include "Managers/HighHeel.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 
 
@@ -382,20 +383,13 @@ namespace GTS {
             logger::info("No victim");
             return;
         }
-        std::vector<NiAVObject*> nodes;
-        nodes.reserve(params.nodeLookups.size());
+        auto nodes = Ext::MaleCamera::ResolveKillMoveNodes(giant, params.nodeLookups);
+        Ext::MaleCamera::ApplyKillMoveDistances(giant, params);
 
-        for (auto name : params.nodeLookups) {
-            if (auto node = find_node(giant, name)) {
-                logger::info("Found node {}, pushing back", name);
-                nodes.push_back(node);
-            }
-        }
-        
         StartKillmove(
-            giant, 
-            aim.victim, 
-            nodes, 
+            giant,
+            aim.victim,
+            std::move(nodes),
             params
         );
     }

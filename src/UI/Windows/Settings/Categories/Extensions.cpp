@@ -17,6 +17,7 @@
 #include "Data/Persistent.hpp"
 #include "Extensions/DataEditorUI.hpp"
 #include "Extensions/Localization.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 #include "Extensions/OverrideManager.hpp"
 #include "Extensions/ShrinkRecall.hpp"
 #include "Extensions/SizeLimitRules.hpp"
@@ -605,7 +606,7 @@ namespace GTS {
 			                   "关闭后立刻恢复原版仅限女性的动作判定、碰撞、成长强化、语音及 3BA 骨骼硬性要求。";
 			PSString TRescan = "重新扫描磁盘上的 OAR 男性动画子模组与 Rexzilla 音效文件，并重新应用热替换。";
 
-			if (ImGui::CollapsingHeader("覆盖管理（动画 / 音频 / 限制女性解除）", ImUtil::HeaderFlagsDefaultOpen)) {
+			if (ImGui::CollapsingHeader("覆盖管理（动画 / 音频 / 限制女性解除 / SAM 镜头）", ImUtil::HeaderFlagsDefaultOpen)) {
 				auto& ov = Config::Extensions.Overrides;
 				const auto snap = Ext::OverrideManager::GetSnapshot();
 
@@ -613,13 +614,14 @@ namespace GTS {
 					Ext::OverrideManager::RescanDiskAssets();
 				}
 				ImGui::SameLine();
-				ImGui::TextDisabled("SAM动画 %zu(%zu) | 自制 %zu | 音频 %zu/%zu | 限制解除: %s",
+				ImGui::TextDisabled("SAM动画 %zu(%zu) | 自制 %zu | 音频 %zu/%zu | 限制解除: %s | SAM镜头: %s",
 					snap->OarSubmods.size(),
 					snap->TotalOarHkxCount,
 					snap->TotalCustomOarHkxCount,
 					snap->TotalActiveSndrs,
 					snap->TotalManagedSndrs,
-					snap->FemaleUnlockActive ? "开启" : "关闭"
+					snap->FemaleUnlockActive ? "开启" : "关闭",
+					Config::Extensions.MaleCamera.bEnable ? "开启" : "关闭"
 				);
 
 				// --- 1. Animation Override ---
@@ -944,6 +946,71 @@ namespace GTS {
 						ImGuiEx::Tooltip(desc);
 					}
 					ImGui::TreePop();
+				}
+
+				// --- 4. Male SAM Body Camera Adaptation ---
+				ImGui::SeparatorText("4. 男性身形镜头适配（SAM 骨骼与视角补偿）");
+				{
+					auto& mc = Config::Extensions.MaleCamera;
+					mc.fStandOffsetX      = std::clamp(mc.fStandOffsetX,      -40.0f, 40.0f);
+					mc.fStandOffsetY      = std::clamp(mc.fStandOffsetY,      -60.0f, 40.0f);
+					mc.fStandOffsetZ      = std::clamp(mc.fStandOffsetZ,      -30.0f, 40.0f);
+					mc.fCrawlOffsetY      = std::clamp(mc.fCrawlOffsetY,      -60.0f, 40.0f);
+					mc.fCrawlOffsetZ      = std::clamp(mc.fCrawlOffsetZ,      -30.0f, 40.0f);
+					mc.fBoneTrackZoomMult = std::clamp(mc.fBoneTrackZoomMult,  0.80f,  2.00f);
+					mc.fKillMoveDistMult  = std::clamp(mc.fKillMoveDistMult,   0.80f,  2.00f);
+
+					PSString TCamMaster = "实时启用/关闭男性 SAM 身形镜头适配（仅对男性人形角色生效，不影响女性角色）。\n"
+					                      "针对 BBQsam / SAM 宽肩厚背与男性骨架几何特征提供：\n"
+					                      "- 骨骼追踪与非 3BA 骨架回退（胸→Spine2+锁骨核心、生殖器→GenBase、缺 Butt/Belly/PreRearCalf 自动回退）\n"
+					                      "- 常规站立/爬行视角后拉与抬高补偿，避开宽肩厚背遮挡\n"
+					                      "- 动作特写、脚部镜头与处决镜头距离拉远，减少近景穿模\n"
+					                      "关闭后立刻恢复 100% 原版 GTS 镜头逻辑，无需重启游戏。";
+					PSString TCamBones = "为男性角色适配胸肌核心（替代女性悬浮胸骨）与外生殖器骨骼（NPC GenitalsBase/01），\n"
+					                     "并在精简男性骨架缺少 3BA 骨骼时自动回退到 Pelvis / Spine1 / Calf，避免镜头失效或错位。";
+					PSString TCamOffsets = "在常规/备用第三人称下叠加 SAM 身形站立/爬行偏移（不覆盖你的手动偏移），\n"
+					                       "并在骨骼追踪与脚部视角下自动乘以拉远倍率，避开 SAM 宽肩厚背遮挡与穿模。";
+					PSString TCamKM = "为男性处决镜头启用骨骼回退（防止臀压/爬行胸压处决因缺骨骼取消），\n"
+					                  "并按距离倍率拉远普通处决与胸前处决轨道/前向距离，适配 SAM 壮硕身形。";
+
+					ImGuiEx::CheckBox("启用男性 SAM 身形镜头适配##MaleCamEnable", &mc.bEnable, TCamMaster);
+					ImGui::TextColored(
+						mc.bEnable ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+						"状态：%s",
+						mc.bEnable
+							? "已启用（仅男性角色生效；关闭此开关可随时恢复原版镜头）"
+							: "已关闭（当前使用 100% 原版 GTS 镜头）"
+					);
+
+					if (ImGui::TreeNode("展开 SAM 镜头分项开关与参数微调##MaleCamDetailTree")) {
+						ImGui::BeginDisabled(!mc.bEnable);
+
+						ImGuiEx::CheckBox("骨骼适配与非 3BA 安全回退##MaleCamBones", &mc.bAdaptBones, TCamBones);
+						ImGuiEx::CheckBox("SAM 视角偏移与特写拉远##MaleCamOffsets", &mc.bAdaptOffsets, TCamOffsets);
+						ImGuiEx::CheckBox("SAM 处决镜头骨骼与距离适配##MaleCamKM", &mc.bAdaptKillMoves, TCamKM);
+
+						ImGui::SeparatorText("常规视角额外偏移（叠加在原版偏移上，随体型等比缩放）");
+						ImGui::BeginDisabled(!mc.bAdaptOffsets);
+						ImGuiEx::SliderF("站立左右偏移 (X)##MaleCamStandX", &mc.fStandOffsetX, -40.0f, 40.0f, "正数向右，负数向左（默认 0.0，如需越肩避宽肩可设为 +6 ~ +12）。", "%.1f");
+						ImGuiEx::SliderF("站立前后偏移 (Y)##MaleCamStandY", &mc.fStandOffsetY, -60.0f, 40.0f, "负数向后拉远，正数向前靠近（SAM 默认 -14.0，避开宽背压迫感）。", "%.1f");
+						ImGuiEx::SliderF("站立上下偏移 (Z)##MaleCamStandZ", &mc.fStandOffsetZ, -30.0f, 40.0f, "正数抬高视角，负数降低（SAM 默认 +8.0，越过高壮斜方肌/肩部）。", "%.1f");
+						ImGuiEx::SliderF("爬行/潜行前后偏移 (Y)##MaleCamCrawlY", &mc.fCrawlOffsetY, -60.0f, 40.0f, "爬行与趴下时的前后偏移（SAM 默认 -12.0）。", "%.1f");
+						ImGuiEx::SliderF("爬行/潜行上下偏移 (Z)##MaleCamCrawlZ", &mc.fCrawlOffsetZ, -30.0f, 40.0f, "爬行与趴下时的上下偏移（SAM 默认 +6.0）。", "%.1f");
+						ImGuiEx::SliderF("骨骼/脚部追踪拉远倍率##MaleCamZoomMult", &mc.fBoneTrackZoomMult, 0.80f, 2.00f, "动作骨骼追踪、居中骨骼与脚部镜头的距离倍率（SAM 默认 1.20x，防止贴进肌肉躯干）。", "%.2fx");
+						ImGui::EndDisabled();
+
+						ImGui::SeparatorText("处决镜头距离补偿");
+						ImGui::BeginDisabled(!mc.bAdaptKillMoves);
+						ImGuiEx::SliderF("处决镜头距离倍率##MaleCamKMMult", &mc.fKillMoveDistMult, 0.80f, 2.00f, "臀压/爬行胸压/踩踏/踢击与胸前处决的距离和轨道半径倍率（SAM 默认 1.18x）。", "%.2fx");
+						ImGui::EndDisabled();
+
+						if (ImGuiEx::Button("恢复 SAM 推荐默认参数##MaleCamReset", "将偏移与距离倍率重置为基于 SAM 身形实测的推荐默认值。")) {
+							Ext::MaleCamera::ResetPresetsToSamDefaults();
+						}
+
+						ImGui::EndDisabled();
+						ImGui::TreePop();
+					}
 				}
 
 				ImGui::Spacing();

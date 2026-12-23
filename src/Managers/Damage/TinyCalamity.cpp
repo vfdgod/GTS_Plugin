@@ -21,6 +21,7 @@
 
 #include "Utils/DeathReport.hpp"
 #include "Managers/Audio/MoansLaughs.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 using namespace GTS;
 
@@ -35,7 +36,8 @@ namespace {
         std::vector<std::pair<NiAVObject*, float>> nodes;
 
         for (const auto& candidate : candidates) {
-            if (auto node = find_node(giant, candidate.name)) {
+            const auto nodeName = Ext::MaleCamera::AdaptWrathfulFocusNodeName(giant, candidate.name);
+            if (auto node = find_node(giant, nodeName)) {
                 nodes.emplace_back(node, candidate.weight);
             }
         }

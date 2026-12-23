@@ -8,6 +8,7 @@
 #include "Utils/DifficultyUtils.hpp"
 #include "Managers/HighHeel.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 using namespace GTS;
 using namespace BreastSuffocateKillMove;
@@ -32,11 +33,12 @@ namespace BreastSuffocateKillMove {
         const float angleZ = player->GetAngleZ();
         const float pScale = GiantScale(_giant);
         const float eScale = std::max(VictimScale(_victim), S.MinAnchorScale);
+        const float kmDistMult = GTS::Ext::MaleCamera::GetKillMoveDistanceMult(_giant);
         const RE::NiPoint3 headPos = AltLookTarget();
 
         if (IsThirdPersonKillMoveMode()) {
             const float pulledOutZoom = std::max(0.325f, 1.0f - _PulledOutTimer);
-            const float radius = S.AltOrbitDistance * pScale * pulledOutZoom;
+            const float radius = S.AltOrbitDistance * pScale * pulledOutZoom * kmDistMult;
             const float elevation = S.AltElevationAngle * kDegToRad;
 
             const float orbitT = Clamp01(_TimePassed / std::max(S.AltOrbitTime, 0.01f));
@@ -64,14 +66,14 @@ namespace BreastSuffocateKillMove {
         //-----------------
         const float scaleCompensation = std::min(pScale / 8.0f, 1.0f);
         //-----------------Blend between them
-        const float focusForward = std::lerp(focusForward_small, focusForward_big, scaleCompensation);
+        const float focusForward = std::lerp(focusForward_small, focusForward_big, scaleCompensation) * kmDistMult;
         const float focusUp = std::lerp(focusUp_small, focusUp_big, scaleCompensation);
         //-----------------
 
         //-----------------Pulled Out clips into face, need to reduce it at small sizes too
         const float focusForward_Pulled_big = SC.fBreastSuffocate_PulledOutForwardOffset_AtLarge * eScale * pScale;
         const float focusForward_Pulled_small = SC.fBreastSuffocate_PulledOutForwardOffset_AtSmall * eScale * pScale;
-        const float focusForward_Pulled = std::lerp(focusForward_Pulled_small, focusForward_Pulled_big, scaleCompensation);
+        const float focusForward_Pulled = std::lerp(focusForward_Pulled_small, focusForward_Pulled_big, scaleCompensation) * kmDistMult;
         //-----------------
         const float focusUp_Pulled = SC.fBreastSuffocate_PulledOutUpOffset * eScale * pScale;
 

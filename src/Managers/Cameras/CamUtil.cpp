@@ -1,6 +1,7 @@
 #include "Managers/Cameras/CamUtil.hpp"
 #include "TPState.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 #include "Hooks/Other/Values.hpp"
 #include "Managers/CameraManager.hpp"
 #include "Systems/Rays/raycast.hpp"
@@ -264,18 +265,18 @@ namespace {
 
 namespace GTS {
 
-	BoneTarget GetBoneTargets(CameraTracking Camera_Anim, LCameraTrackBone_t Camera_MCM) {
+	BoneTarget GetBoneTargets(CameraTracking Camera_Anim, LCameraTrackBone_t Camera_MCM, Actor* a_actor) {
 		if (Config::Camera.bDisableBoneTrackingInMenus && State::IsInBlockingMenu()) {
 			return {};
 		}
 		if (HasFirstPersonBody()) {
 			return {};
 		}
-		if (Camera_Anim != CameraTracking::None) { // must take priority
-			return GetBoneTarget_Anim(Camera_Anim);
-		}
-
-		return GetBoneTargetFromSettings(Camera_MCM);
+		BoneTarget target = (Camera_Anim != CameraTracking::None)
+			? GetBoneTarget_Anim(Camera_Anim)
+			: GetBoneTargetFromSettings(Camera_MCM);
+		Ext::MaleCamera::AdaptBoneTarget(a_actor ? a_actor : GetCameraActor(), target, Camera_Anim, Camera_MCM);
+		return target;
 	}
 
 	void UpdateThirdPerson() {
@@ -563,8 +564,15 @@ namespace GTS {
 						bones.push_back(node);
 					}
 					else {
-						logger::error("Bone not found for camera target: {}", bone_name);
+						logger::trace("Bone not found for camera target: {}", bone_name);
 					}
+				}
+
+				if (bones.empty()) {
+					if (auto Node = find_node_any(a_actor, "NPC Neck [Neck]")) {
+						return Node->world.translate;
+					}
+					return {};
 				}
 
 				NiPoint3 bonePos = NiPoint3();

@@ -195,6 +195,21 @@ struct SettingsCrushThreshold_t {
 };
 TOML_SERIALIZABLE(SettingsCrushThreshold_t);
 
+struct SettingsMaleCamera_t {
+    bool bEnable = true;
+    bool bAdaptBones = true;
+    bool bAdaptOffsets = true;
+    bool bAdaptKillMoves = true;
+    float fStandOffsetX = 0.0f;
+    float fStandOffsetY = -14.0f;
+    float fStandOffsetZ = 8.0f;
+    float fCrawlOffsetY = -12.0f;
+    float fCrawlOffsetZ = 6.0f;
+    float fBoneTrackZoomMult = 1.20f;
+    float fKillMoveDistMult = 1.18f;
+};
+TOML_SERIALIZABLE(SettingsMaleCamera_t);
+
 struct SettingsExtensions_t {
     bool bShareSettingsGlobally = true;
     SettingsLocalization_t Localization = {};
@@ -208,6 +223,7 @@ struct SettingsExtensions_t {
     SettingsAudioVolumes_t AudioVolumes = {};
     SettingsGameAudioMixer_t GameAudioMixer = {};
     SettingsCrushThreshold_t CrushThreshold = {};
+    SettingsMaleCamera_t MaleCamera = {};
 };
 TOML_SERIALIZABLE(SettingsExtensions_t);
 TOML_REGISTER_NAME(SettingsExtensions_t, "Extensions");

@@ -8,6 +8,7 @@
 #include "Utils/DifficultyUtils.hpp"
 #include "Managers/HighHeel.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 using namespace GTS;
 using namespace BreastAbsorbKillMove;
@@ -33,13 +34,14 @@ namespace BreastAbsorbKillMove {
         const float pScale = GiantScale(_giant);
         const float angleZ = player->GetAngleZ();
         const float eScale = std::max(VictimScale(_victim), S.MinAnchorScale);
+        const float kmDistMult = GTS::Ext::MaleCamera::GetKillMoveDistanceMult(_giant);
         const RE::NiPoint3 headPos = AltLookTarget();
 
         if (IsThirdPersonKillMoveMode()) {
             
             const float t = std::clamp(_TimePassed / std::max(S.AltDuration, 0.001f), 0.0f, 1.0f);
             const float zoomIn = t * t * (3.0f - 2.0f * t);
-            const float radius = std::lerp(S.AltOrbitDistance, S.AltOrbitRadius_Min, zoomIn) * pScale;
+            const float radius = std::lerp(S.AltOrbitDistance, S.AltOrbitRadius_Min, zoomIn) * pScale * kmDistMult;
             const float elevation = S.AltElevationAngle * kDegToRad;
 
             const float orbitT = Clamp01(_TimePassed / std::max(S.AltOrbitTime, 0.01f));
@@ -66,7 +68,7 @@ namespace BreastAbsorbKillMove {
 
         const float scaleCompensation = std::min(pScale / 8.0f, 1.0f);
         //-----------------Blend between them
-        const float focusForward = std::lerp(focusForward_small, focusForward_big, scaleCompensation);
+        const float focusForward = std::lerp(focusForward_small, focusForward_big, scaleCompensation) * kmDistMult;
         const float focusUp = std::lerp(focusUp_small, focusUp_big, scaleCompensation);
         //-----------------
 

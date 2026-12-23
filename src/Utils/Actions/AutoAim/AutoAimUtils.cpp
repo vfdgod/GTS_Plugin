@@ -6,6 +6,7 @@
 #include "Utils/Actor/FindActor.hpp"
 #include "Magic/Effects/Common.hpp"
 #include "Config/Config.hpp"
+#include "Extensions/MaleCameraAdapt.hpp"
 
 using namespace GTS;
 
@@ -164,6 +165,7 @@ namespace GTS {
 
             if (!giant->IsSneaking() && !victim->IsDead()) {
                 auto params = GetKickKillMoveParams(left, strong);
+                Ext::MaleCamera::ApplyKillMoveDistances(giant, params);
                 const auto node = find_node(giant, params.nodeLookups[0]);
                 StartKillmove(giant, victim, node, params.damageSource, params);
             }
