@@ -245,18 +245,20 @@ namespace {
 
 	void TrampleEvent(const ManagedInputEvent& data) {
 		auto player = PlayerCharacter::GetSingleton();
-		
-		bool Left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T3);
-		bool UnderTrample = AutoAim_And_DetermineStompType(player, Left, false, true);
 
-		const std::string_view TrampleType_R = UnderTrample ? "UnderTrampleR" : "TrampleR";
-		const std::string_view TrampleType_L = UnderTrample ? "UnderTrampleL" : "TrampleL";
+		bool Left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T3);
 
 		float WasteStamina = 35.0f * GetWasteMult(player);
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
-			if (!UnderTrample) {
-				Ext::TryStompAssist(player, !Left, Ext::StompAssistAction::Trample);
+			const auto assist = Ext::TryStompAssistTakeover(player, !Left, Ext::StompAssistAction::Trample);
+			if (assist.handled) {
+				AnimationManager::StartAnim(Left ? "TrampleL" : "TrampleR", player);
+				return;
 			}
+
+			bool UnderTrample = AutoAim_And_DetermineStompType(player, Left, false, true);
+			const std::string_view TrampleType_R = UnderTrample ? "UnderTrampleR" : "TrampleR";
+			const std::string_view TrampleType_L = UnderTrample ? "UnderTrampleL" : "TrampleL";
 			AnimationManager::StartAnim(Left ? TrampleType_L : TrampleType_R, player);
 		} else {
 			NotifyWithSound(player, "You're too tired to perform trample");

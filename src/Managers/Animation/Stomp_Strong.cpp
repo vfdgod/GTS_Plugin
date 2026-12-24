@@ -37,7 +37,7 @@ namespace {
 	const std::string_view RNode = "NPC R Foot [Rft ]";
 	const std::string_view LNode = "NPC L Foot [Lft ]";
 
-	void DoStompOrUnderStomp(Actor* player, const std::string_view name, bool Understomp, bool right) {
+	void DoStompOrUnderStomp(Actor* player, const std::string_view name, bool Understomp) {
 		float WasteStamina = 70.0f * GetWasteMult(player);
 
 		std::string_view message = "You're too tired to perform heavy stomp";
@@ -52,9 +52,6 @@ namespace {
 		}
 
 		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
-			if (!Understomp) {
-				Ext::TryStompAssist(player, right, Ext::StompAssistAction::Strong);
-			}
 			AnimationManager::StartAnim(name, player);
 		} else {
 			NotifyWithSound(player, message);
@@ -229,11 +226,21 @@ namespace {
 	void StrongStompEvent(const ManagedInputEvent& data) {
 		auto player = PlayerCharacter::GetSingleton();
 		bool Left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T2);
+
+		const float WasteStamina = 70.0f * GetWasteMult(player);
+		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
+			const auto assist = Ext::TryStompAssistTakeover(player, !Left, Ext::StompAssistAction::Strong);
+			if (assist.handled) {
+				AnimationManager::StartAnim(Left ? "StrongStompLeft" : "StrongStompRight", player);
+				return;
+			}
+		}
+
 		bool UnderStomp = AutoAim_And_DetermineStompType(player, Left, true);
 
 		const std::string_view StompType_R = UnderStomp ? "UnderStompStrongRight" : "StrongStompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompStrongLeft" : "StrongStompLeft";
-		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R, UnderStomp, !Left);
+		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R, UnderStomp);
 	}
 }
 

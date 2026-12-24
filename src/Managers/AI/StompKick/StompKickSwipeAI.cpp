@@ -118,61 +118,55 @@ namespace {
 
 	void Do_StrongStomp(Actor* a_Performer, Actor* a_Prey) {
 		bool Left = AutoAim_Miss_GetNextStompSide(a_Performer, StompAimType::T1);
+		if (Config::Extensions.StompAssist.bAIStompKickFix) {
+			const auto assist = Ext::TryStompAssistTakeover(a_Performer, !Left, Ext::StompAssistAction::Strong, a_Prey);
+			if (assist.handled) {
+				AnimationManager::StartAnim(Left ? "StrongStompLeft" : "StrongStompRight", a_Performer);
+				return;
+			}
+		}
+
 		const bool UnderStomp = AutoAim_And_DetermineStompType(a_Performer, Left, true);
 		const std::string_view StompType_R = UnderStomp ? "UnderStompStrongRight" : "StrongStompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompStrongLeft" : "StrongStompLeft";
 
-		if (!Left) {
-			if (Config::Extensions.StompAssist.bAIStompKickFix) {
-				Ext::TryStompAssist(a_Performer, true, Ext::StompAssistAction::Strong, a_Prey);
-			}
-			AnimationManager::StartAnim(StompType_R, a_Performer);
-		} else {
-			if (Config::Extensions.StompAssist.bAIStompKickFix) {
-				Ext::TryStompAssist(a_Performer, false, Ext::StompAssistAction::Strong, a_Prey);
-			}
-			AnimationManager::StartAnim(StompType_L, a_Performer);
-		}
+		AnimationManager::StartAnim(Left ? StompType_L : StompType_R, a_Performer);
 	}
 
 	void Do_LightStomp(Actor* a_Performer, Actor* a_Prey) {
 		bool Left = AutoAim_Miss_GetNextStompSide(a_Performer, StompAimType::T1);
 		Utils_UpdateHighHeelBlend(a_Performer, false);
+		if (Config::Extensions.StompAssist.bAIStompKickFix) {
+			const auto assist = Ext::TryStompAssistTakeover(a_Performer, !Left, Ext::StompAssistAction::Normal, a_Prey);
+			if (assist.handled) {
+				AnimationManager::StartAnim(Left ? "StompLeft" : "StompRight", a_Performer);
+				return;
+			}
+		}
+
 		const bool UnderStomp = AutoAim_And_DetermineStompType(a_Performer, Left);
 		const std::string_view StompType_R = UnderStomp ? "UnderStompRight" : "StompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompLeft" : "StompLeft";
 
-		if (!Left) {
-			if (Config::Extensions.StompAssist.bAIStompKickFix) {
-				Ext::TryStompAssist(a_Performer, true, Ext::StompAssistAction::Normal, a_Prey);
-			}
-			AnimationManager::StartAnim(StompType_R, a_Performer);
-		} else {
-			if (Config::Extensions.StompAssist.bAIStompKickFix) {
-				Ext::TryStompAssist(a_Performer, false, Ext::StompAssistAction::Normal, a_Prey);
-			}
-			AnimationManager::StartAnim(StompType_L, a_Performer);
-		}
+		AnimationManager::StartAnim(Left ? StompType_L : StompType_R, a_Performer);
 	}
 
 	void Do_Tramples(Actor* a_Performer, Actor* a_Prey) {
 		bool Left = AutoAim_Miss_GetNextStompSide(a_Performer, StompAimType::T1);
+		Utils_UpdateHighHeelBlend(a_Performer, false);
+		if (Config::Extensions.StompAssist.bAIStompKickFix) {
+			const auto assist = Ext::TryStompAssistTakeover(a_Performer, !Left, Ext::StompAssistAction::Trample, a_Prey);
+			if (assist.handled) {
+				AnimationManager::StartAnim(Left ? "TrampleL" : "TrampleR", a_Performer);
+				return;
+			}
+		}
+
 		bool UnderTrample = AutoAim_And_DetermineStompType(a_Performer, Left);
 		const std::string_view TrampleType_L = UnderTrample ? "UnderTrampleL" : "TrampleL";
 		const std::string_view TrampleType_R = UnderTrample ? "UnderTrampleR" : "TrampleR";
 
-		Utils_UpdateHighHeelBlend(a_Performer, false);
-		if (!Left) {
-			if (Config::Extensions.StompAssist.bAIStompKickFix && !UnderTrample) {
-				Ext::TryStompAssist(a_Performer, true, Ext::StompAssistAction::Trample, a_Prey);
-			}
-			AnimationManager::StartAnim(TrampleType_R, a_Performer);
-		} else {
-			if (Config::Extensions.StompAssist.bAIStompKickFix && !UnderTrample) {
-				Ext::TryStompAssist(a_Performer, false, Ext::StompAssistAction::Trample, a_Prey);
-			}
-			AnimationManager::StartAnim(TrampleType_L, a_Performer);
-		}
+		AnimationManager::StartAnim(Left ? TrampleType_L : TrampleType_R, a_Performer);
 	}
 }
 

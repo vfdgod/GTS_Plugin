@@ -24,15 +24,12 @@ namespace {
 	std::random_device rd;
 	std::mt19937 e2(rd());
 
-	void DoStompOrUnderStomp(Actor* giant, const std::string_view name, bool right, bool useAssist) {
+	void DoStompOrUnderStomp(Actor* giant, const std::string_view name) {
 		float WasteStamina = 25.0f;
 		if (Runtime::HasPerk(giant, Runtime::PERK.GTSPerkDestructionBasics)) {
 			WasteStamina *= 0.65f;
 		}
 		if (GetAV(giant, ActorValue::kStamina) > WasteStamina) {
-			if (useAssist) {
-				Ext::TryStompAssist(giant, right, Ext::StompAssistAction::Normal);
-			}
 			AnimationManager::StartAnim(name, giant);
 		} else {
 			NotifyWithSound(giant, "You're too tired to perform stomp");
@@ -234,11 +231,24 @@ namespace {
 	void StompEvent(const ManagedInputEvent& data) {
 		auto player = PlayerCharacter::GetSingleton();
 		bool Left = AutoAim_Miss_GetNextStompSide(player, StompAimType::T1);
+
+		float WasteStamina = 25.0f;
+		if (Runtime::HasPerk(player, Runtime::PERK.GTSPerkDestructionBasics)) {
+			WasteStamina *= 0.65f;
+		}
+		if (GetAV(player, ActorValue::kStamina) > WasteStamina) {
+			const auto assist = Ext::TryStompAssistTakeover(player, !Left, Ext::StompAssistAction::Normal);
+			if (assist.handled) {
+				AnimationManager::StartAnim(Left ? "StompLeft" : "StompRight", player);
+				return;
+			}
+		}
+
 		bool UnderStomp = AutoAim_And_DetermineStompType(player, Left);
 
 		const std::string_view StompType_R = UnderStomp ? "UnderStompRight" : "StompRight";
 		const std::string_view StompType_L = UnderStomp ? "UnderStompLeft" : "StompLeft";
-		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R, !Left, !UnderStomp);
+		DoStompOrUnderStomp(player, Left ? StompType_L : StompType_R);
 	}
 }
 
