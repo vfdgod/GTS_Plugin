@@ -1,5 +1,6 @@
 #include "Hooks/Papyrus/PushAway.hpp"
 #include "Hooks/Util/HookUtil.hpp"
+#include "Extensions/ShrunkAttackImmunity.hpp"
 
 namespace Hooks {
 
@@ -22,6 +23,9 @@ namespace Hooks {
 	            if (a_source && a_target) {
 
 	                const auto ActorAsSource = skyrim_cast<Actor*>(a_source);
+	                if (a_target->IsPlayerRef() && Ext::ShouldPlayerIgnoreShrunkAttack(ActorAsSource)) {
+	                    return;
+	                }
 	                float size_difference = 1.0f;
 
 	                if (ActorAsSource) {

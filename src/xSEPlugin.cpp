@@ -6,6 +6,7 @@
 #include "Utils/Plugin/InitUtils.hpp"
 #include "Utils/Plugin/Logger.hpp"
 #include "Extensions/OverrideManager.hpp"
+#include "Extensions/ShrunkAttackImmunity.hpp"
 
 namespace {
 
@@ -30,6 +31,7 @@ namespace {
 				case SKSE::MessagingInterface::kDataLoaded: {
 					GTS::EventDispatcher::DoDataReady();
 					GTS::Ext::OverrideManager::OnDataLoaded();
+					GTS::Ext::ShrunkAttackImmunity::OnDataLoaded();
 					GTS::CPrintPluginInfo();
 					Hooks::InstallSMPBridge();
 					break;

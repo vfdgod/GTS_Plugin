@@ -99,6 +99,7 @@ struct SettingsShrinkBehavior_t {
     std::string sShrinkMode = "kGradual";
     bool bStealResources = false;
     bool bDisableAttacks = false;
+    bool bPlayerImmuneToShrunkAttacks = false;
 };
 TOML_SERIALIZABLE(SettingsShrinkBehavior_t);
 

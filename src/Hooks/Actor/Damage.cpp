@@ -11,6 +11,7 @@
 #include "Hooks/Util/HookUtil.hpp"
 
 #include "Managers/AttributeManager.hpp"
+#include "Extensions/ShrunkAttackImmunity.hpp"
 
 namespace {
 	constexpr float AddToDamage = 1.75f; // It's needed so there's more room for error when calculating damage that should kill
@@ -301,6 +302,10 @@ namespace Hooks {
 
 			{
 				GTS_PROFILE_ENTRYPOINT("ActorDamage::TakeDamage");
+
+				if (a_this && a_this->IsPlayerRef() && Ext::ShouldPlayerIgnoreShrunkAttack(a_source)) {
+					return;
+				}
 
 				if (a_source && a_source != a_this) { // apply to hits only, we don't want to decrease fall damage for example
 

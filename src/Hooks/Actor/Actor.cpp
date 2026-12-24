@@ -4,6 +4,7 @@
 
 #include "Hooks/Util/HookUtil.hpp"
 #include "Extensions/StompAssist.hpp"
+#include "Extensions/ShrunkAttackImmunity.hpp"
 #include "Managers/AttributeManager.hpp"
 #include "Managers/FurnitureManager.hpp"
 #include "Managers/Damage/SizeHitEffects.hpp"
@@ -86,6 +87,10 @@ namespace Hooks {
 
 			{
 				GTS_PROFILE_ENTRYPOINT_UNIQUE("Actor::HandleHealthDamage", ID);
+
+				if (a_this && a_this->IsPlayerRef() && Ext::ShouldPlayerIgnoreShrunkAttack(a_attacker)) {
+					return;
+				}
 
 				if (a_attacker) {
 

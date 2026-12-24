@@ -8,6 +8,7 @@
 #include "Config/Config.hpp"
 #include "Data/Persistent.hpp"
 #include "Extensions/OverrideManager.hpp"
+#include "Extensions/ShrunkAttackImmunity.hpp"
 
 namespace GTS {
 
@@ -361,6 +362,10 @@ namespace GTS {
 	bool CanDoDamage(Actor* giant, Actor* tiny, bool HoldCheck) {
 
 		if (!giant || !tiny) return false;
+
+		if (tiny->IsPlayerRef() && Ext::ShouldPlayerIgnoreShrunkAttack(giant)) {
+			return false;
+		}
 
 		if (HoldCheck) {
 			if (IsBeingHeld(giant, tiny)) {

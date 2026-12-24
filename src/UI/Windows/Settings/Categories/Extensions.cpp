@@ -1282,6 +1282,9 @@ namespace GTS {
 			              "没有魔力值的目标只会处理耐力。";
 			PSString T1 = "启用后，所有非玩家角色在缩小到自然体型以下时，会被禁止普通攻击和远程/施法类行为。\n"
 			              "恢复到自然体型及以上，或关闭此选项后，会自动解除限制。";
+			PSString TImmune = "启用后，玩家将免疫所有已缩小到自然体型以下的非玩家角色发起的攻击。\n"
+			                   "涵盖近战（兼容 Precision）、徒手/野兽扑咬、箭矢/弩箭、法术/龙吼/吐息、爆炸、附魔、毒素与地面持续法术。\n"
+			                   "命中会在生效前被拦截，不触发受伤音效、受击血效、硬直、击退或扣血；友好缩小角色的纯治疗/增益法术不受影响。";
 			PSString T2 = "开启后，只要 GT 动作 AI 处于启用状态，\n"
 			              "战斗中的人形随从会被禁止普通攻击和施法，只保留 GT 动作 AI。\n"
 			              "程序还会阻止其 AI 获取或装备武器，并主动要求收起当前武器。\n"
@@ -1292,6 +1295,7 @@ namespace GTS {
 				auto& sb = Config::Extensions.ShrinkBehavior;
 				ImGuiEx::CheckBox("启用非玩家缩小时抽取耐力/魔力", &sb.bStealResources, T0);
 				ImGuiEx::CheckBox("缩小后禁止远程/攻击", &sb.bDisableAttacks, T1);
+				ImGuiEx::CheckBox("玩家免疫缩小角色的一切攻击", &sb.bPlayerImmuneToShrunkAttacks, TImmune);
 				ImGuiEx::CheckBox("随从仅使用 GT 动作", &Config::Extensions.SizeLimit.bFollowersGTOnly, T2);
 				ImGui::Spacing();
 			}

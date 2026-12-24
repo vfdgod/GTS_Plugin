@@ -30,6 +30,7 @@
 #include "Hooks/Sound/BGSImpactManager.hpp"
 #include "Hooks/World/WorldMapActor.hpp"
 #include "Hooks/UI/Console.hpp"
+#include "Extensions/ShrunkAttackImmunity.hpp"
 
 namespace Hooks {
 
@@ -86,6 +87,9 @@ namespace Hooks {
 		Hook_WorldSpace::Install();
 		//UI
 		Hook_Console::Install();
+
+		//Extensions
+		GTS::Ext::ShrunkAttackImmunity::InstallHooks();
 
 
 		logger::info("Finished applying hooks");
