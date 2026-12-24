@@ -1,5 +1,6 @@
 #include "UI/Core/ImWindowManager.hpp"
 
+#include "Extensions/RangeVisualizer.hpp"
 #include "UI/Core/ImFontManager.hpp"
 #include "UI/Core/ImStyleManager.hpp"
 #include "UI/Core/ImUtil.hpp"
@@ -104,6 +105,8 @@ namespace GTS {
 
 		// Update cached teammate count once per update.
         m_cachedTeamMateList = FindTeammates();
+
+        Ext::RangeVisualizer::Draw();
 
         float deltaTime = GetDeltaTime();
         bool isDebugging = false;

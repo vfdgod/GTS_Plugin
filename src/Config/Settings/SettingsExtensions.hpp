@@ -148,6 +148,9 @@ struct SettingsSizeLimitRules_t {
     std::string sActionFitThresholdMode = "kVoreGrab";
     bool bActionFitIncludeCalamity = false;
     bool bFollowersGTOnly = false;
+    bool bCombatWithPlayerTeamOnly = true;
+    bool bEnableDistanceLimit = true;
+    float fMaxDistance = 1200.0f;
     std::vector<SizeLimitRule_t> Rules = {};
 };
 TOML_SERIALIZABLE(SettingsSizeLimitRules_t);
@@ -211,6 +214,14 @@ struct SettingsMaleCamera_t {
 };
 TOML_SERIALIZABLE(SettingsMaleCamera_t);
 
+struct SettingsRangeVisuals_t {
+    bool bShowSizeLimitRange = false;
+    bool bShowStompAssistRange = false;
+    bool bShowRecallSearchRange = false;
+    bool bShowRecallPlacementRange = false;
+};
+TOML_SERIALIZABLE(SettingsRangeVisuals_t);
+
 struct SettingsExtensions_t {
     bool bShareSettingsGlobally = true;
     SettingsLocalization_t Localization = {};
@@ -220,6 +231,7 @@ struct SettingsExtensions_t {
     SettingsFootActionDamageLimit_t FootActionDamageLimit = {};
     SettingsShrinkRecall_t ShrinkRecall = {};
     SettingsSizeLimitRules_t SizeLimit = {};
+    SettingsRangeVisuals_t RangeVisuals = {};
     SettingsOverrides_t Overrides = {};
     SettingsAudioVolumes_t AudioVolumes = {};
     SettingsGameAudioMixer_t GameAudioMixer = {};

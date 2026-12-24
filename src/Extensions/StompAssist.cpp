@@ -133,8 +133,8 @@ namespace GTS::Ext {
             constexpr float SEARCH_RADIUS_MULT = 1.6f;
             const float giantScale = get_visual_scale(a_giant);
             const float searchRadius = std::max(0.0f, SafeFiniteFloat(cfg.fSearchRadius, 36.0f));
-            const float maxDistance = searchRadius * SEARCH_RADIUS_MULT * giantScale;
-            const float maxDistanceSquared = maxDistance * maxDistance;
+            const double maxDistance = static_cast<double>(searchRadius) * static_cast<double>(SEARCH_RADIUS_MULT) * static_cast<double>(giantScale);
+            const double maxDistanceSquared = maxDistance * maxDistance;
             const float sizeThreshold = std::max(1.0f, SafeFiniteFloat(cfg.fSizeThreshold, 3.5f));
             const NiPoint3 giantPosition = a_giant->GetPosition();
 
@@ -145,7 +145,10 @@ namespace GTS::Ext {
 
                 const NiPoint3 actorPosition = tiny->GetPosition();
                 const NiPoint3 actorDelta = actorPosition - giantPosition;
-                const float actorDistanceSquared = actorDelta.x * actorDelta.x + actorDelta.y * actorDelta.y + actorDelta.z * actorDelta.z;
+                const double dx = static_cast<double>(actorDelta.x);
+                const double dy = static_cast<double>(actorDelta.y);
+                const double dz = static_cast<double>(actorDelta.z);
+                const double actorDistanceSquared = dx * dx + dy * dy + dz * dz;
                 if (actorDistanceSquared > maxDistanceSquared) {
                     continue;
                 }

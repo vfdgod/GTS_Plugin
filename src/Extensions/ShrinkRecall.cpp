@@ -13,14 +13,11 @@ namespace GTS::Ext::ShrinkRecall {
     namespace {
 
         constexpr float RECALL_SHRINK_EPSILON = 0.001f;
-        constexpr float RECALL_SEARCH_RADIUS_MIN = 250.0f;
-        constexpr float RECALL_SEARCH_RADIUS_MAX = 20000.0f;
+        constexpr float RECALL_SEARCH_RADIUS_MIN = 0.0f;
         constexpr float RECALL_PAUSE_MIN = 0.0f;
         constexpr float RECALL_PAUSE_MAX = 10.0f;
-        constexpr float RECALL_PLAYER_DISTANCE_MIN = 25.0f;
-        constexpr float RECALL_PLAYER_DISTANCE_MAX = 2000.0f;
-        constexpr float RECALL_ACTOR_SPACING_MIN = 40.0f;
-        constexpr float RECALL_ACTOR_SPACING_MAX = 1000.0f;
+        constexpr float RECALL_PLAYER_DISTANCE_MIN = 0.0f;
+        constexpr float RECALL_ACTOR_SPACING_MIN = 5.0f;
         constexpr float RECALL_AUTO_INTERVAL_MIN = 1.0f;
         constexpr float RECALL_AUTO_INTERVAL_MAX = 600.0f;
         constexpr float RECALL_NOTIFY_INTERVAL_MIN = 1.0f;
@@ -222,8 +219,12 @@ namespace GTS::Ext::ShrinkRecall {
             return std::isfinite(a_value) ? std::clamp(a_value, a_min, a_max) : a_default;
         }
 
+        float SafeMinFloat(float a_value, float a_default, float a_min) {
+            return std::isfinite(a_value) ? std::max(a_value, a_min) : a_default;
+        }
+
         float GetRecallSearchRadius() {
-            return SafeClampFloat(Config::Extensions.ShrinkRecall.fSearchRadius, 3000.0f, RECALL_SEARCH_RADIUS_MIN, RECALL_SEARCH_RADIUS_MAX);
+            return SafeMinFloat(Config::Extensions.ShrinkRecall.fSearchRadius, 3000.0f, RECALL_SEARCH_RADIUS_MIN);
         }
 
         float GetRecallPauseDuration() {
@@ -231,11 +232,11 @@ namespace GTS::Ext::ShrinkRecall {
         }
 
         float GetRecallPlayerDistance() {
-            return SafeClampFloat(Config::Extensions.ShrinkRecall.fPlayerDistance, 170.0f, RECALL_PLAYER_DISTANCE_MIN, RECALL_PLAYER_DISTANCE_MAX);
+            return SafeMinFloat(Config::Extensions.ShrinkRecall.fPlayerDistance, 170.0f, RECALL_PLAYER_DISTANCE_MIN);
         }
 
         float GetRecallActorSpacing() {
-            return SafeClampFloat(Config::Extensions.ShrinkRecall.fActorSpacing, 110.0f, RECALL_ACTOR_SPACING_MIN, RECALL_ACTOR_SPACING_MAX);
+            return SafeMinFloat(Config::Extensions.ShrinkRecall.fActorSpacing, 110.0f, RECALL_ACTOR_SPACING_MIN);
         }
 
         float GetRecallAutoInterval() {
@@ -268,7 +269,7 @@ namespace GTS::Ext::ShrinkRecall {
             return false;
         }
 
-        bool ShouldRecallActor(Actor* a_actor, const NiPoint3& a_playerPosition, float a_searchRadiusSquared, bool a_useCustomTargets) {
+        bool ShouldRecallActor(Actor* a_actor, const NiPoint3& a_playerPosition, double a_searchRadiusSquared, bool a_useCustomTargets) {
             if (!a_actor || a_actor->IsPlayerRef()) {
                 return false;
             }
@@ -285,7 +286,10 @@ namespace GTS::Ext::ShrinkRecall {
             }
 
             const NiPoint3 distance = a_actor->GetPosition() - a_playerPosition;
-            if (distance.x * distance.x + distance.y * distance.y + distance.z * distance.z > a_searchRadiusSquared) {
+            const double dx = static_cast<double>(distance.x);
+            const double dy = static_cast<double>(distance.y);
+            const double dz = static_cast<double>(distance.z);
+            if (dx * dx + dy * dy + dz * dz > a_searchRadiusSquared) {
                 return false;
             }
 
@@ -341,7 +345,8 @@ namespace GTS::Ext::ShrinkRecall {
             std::vector<Actor*> recalledActors;
             recalledActors.reserve(16);
             const NiPoint3 playerPosition = a_player->GetPosition();
-            const float searchRadiusSquared = a_searchRadius * a_searchRadius;
+            const double searchRadius = static_cast<double>(a_searchRadius);
+            const double searchRadiusSquared = searchRadius * searchRadius;
             const bool useCustomTargets = GetRecallFilterMode() == LShrinkRecallFilterMode_t::kCustomTargets;
 
             for (auto actor : find_actors()) {
@@ -780,6 +785,31 @@ namespace GTS::Ext::ShrinkRecall {
     void RegisterEvents() {
         InputManager::RegisterInputEvent("RecallShrunkenActors", RecallShrunkenActorsEvent, RecallShrunkenActorsCondition);
         InputManager::RegisterInputEvent("ToggleSizeLimitRules", ToggleSizeLimitRulesEvent, ToggleSizeLimitRulesCondition);
+    }
+
+    float GetSearchRadius() {
+        return GetRecallSearchRadius();
+    }
+
+    float GetPlayerDistance() {
+        return GetRecallPlayerDistance();
+    }
+
+    float GetActorSpacing() {
+        return GetRecallActorSpacing();
+    }
+
+    LShrinkRecallPlacement_t GetPlacementMode() {
+        return GetRecallPlacementMode();
+    }
+
+    RE::NiPoint3 ComputePlacementOffset(
+        std::size_t a_index,
+        LShrinkRecallPlacement_t a_placement,
+        const RE::NiPoint3& a_forward,
+        const RE::NiPoint3& a_right
+    ) {
+        return GetRecallPlacementOffset(a_index, a_placement, a_forward, a_right);
     }
 
 }

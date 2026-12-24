@@ -19,6 +19,7 @@
 #include "Extensions/Localization.hpp"
 #include "Extensions/MaleCameraAdapt.hpp"
 #include "Extensions/OverrideManager.hpp"
+#include "Extensions/RangeVisualizer.hpp"
 #include "Extensions/ShrinkRecall.hpp"
 #include "Extensions/SizeLimitRules.hpp"
 #include "Extensions/StompAssist.hpp"
@@ -274,7 +275,67 @@ namespace GTS {
 
 		const char* GetRuleCombatOnlyTooltip(LSizeLimitRuleTarget_t) {
 			return "开启后，只有当前处于战斗中的该分类目标才会命中这条规则；未开战目标会继续按下方规则匹配。\n"
+			       "若上方开启了「仅限与玩家/队友交战」，则只有与玩家或队友直接交战/同处一场战斗的目标才算战斗中，远处 NPC 与野怪互殴不会触发。\n"
 			       "同一分类最多可添加 2 条规则（例如上方一条「仅限战斗中」，下方一条默认规则）。";
+		}
+
+		bool DrawUnboundedSliderF(
+			const char* a_label,
+			float* a_value,
+			float a_softMin,
+			float a_softMax,
+			const char* a_tooltip,
+			const char* a_fmt = "%.1f",
+			bool a_disabled = false,
+			bool a_hasMin = true,
+			float a_minValue = 0.0f,
+			float a_dragSpeed = 1.0f
+		) {
+			if (!a_value) {
+				return false;
+			}
+			if (!std::isfinite(*a_value)) {
+				*a_value = a_hasMin ? a_minValue : 0.0f;
+			} else if (a_hasMin && *a_value < a_minValue) {
+				*a_value = a_minValue;
+			}
+
+			ImGui::BeginDisabled(a_disabled);
+			ImGui::PushID(a_label);
+
+			const float totalWidth = ImGui::CalcItemWidth();
+			const float innerSpacing = ImGui::GetStyle().ItemInnerSpacing.x;
+			const float sliderWidth = std::max(60.0f, totalWidth * 0.64f);
+			const float dragWidth = std::max(48.0f, totalWidth - sliderWidth - innerSpacing);
+
+			const std::string tipText = (a_tooltip && a_tooltip[0] != '\0')
+				? std::string(a_tooltip) + "\n无上限：左侧滑条用于常用范围微调；右侧数值框可无限向右拖动（按住 Shift 加速 10 倍）或点击直接输入任意大数值。"
+				: std::string("无上限：左侧滑条用于常用范围微调；右侧数值框可无限向右拖动或点击直接输入任意大数值。");
+
+			bool changed = false;
+			ImGui::SetNextItemWidth(sliderWidth);
+			if (ImGui::SliderFloat("##slider", a_value, a_softMin, a_softMax, a_fmt, ImGuiSliderFlags_None)) {
+				changed = true;
+			}
+			ImGuiEx::Tooltip(tipText.c_str());
+
+			ImGui::SameLine(0.0f, innerSpacing);
+			const float adaptiveSpeed = std::max(a_dragSpeed, std::abs(*a_value) * 0.01f);
+			ImGui::SetNextItemWidth(dragWidth);
+			if (ImGui::DragFloat(a_label, a_value, adaptiveSpeed, 0.0f, 0.0f, a_fmt, ImGuiSliderFlags_None)) {
+				changed = true;
+			}
+			ImGuiEx::Tooltip(tipText.c_str());
+
+			if (!std::isfinite(*a_value)) {
+				*a_value = a_hasMin ? a_minValue : 0.0f;
+			} else if (a_hasMin && *a_value < a_minValue) {
+				*a_value = a_minValue;
+			}
+
+			ImGui::PopID();
+			ImGui::EndDisabled();
+			return changed;
 		}
 
 		SizeLimitRule_t MakeDefaultRule(LSizeLimitRuleTarget_t a_target, bool a_combatOnly = false) {
@@ -952,13 +1013,13 @@ namespace GTS {
 				ImGui::SeparatorText("4. 男性身形镜头适配（SAM 骨骼与视角补偿）");
 				{
 					auto& mc = Config::Extensions.MaleCamera;
-					mc.fStandOffsetX      = std::clamp(mc.fStandOffsetX,      -40.0f, 40.0f);
-					mc.fStandOffsetY      = std::clamp(mc.fStandOffsetY,      -60.0f, 40.0f);
-					mc.fStandOffsetZ      = std::clamp(mc.fStandOffsetZ,      -30.0f, 40.0f);
-					mc.fCrawlOffsetY      = std::clamp(mc.fCrawlOffsetY,      -60.0f, 40.0f);
-					mc.fCrawlOffsetZ      = std::clamp(mc.fCrawlOffsetZ,      -30.0f, 40.0f);
-					mc.fBoneTrackZoomMult = std::clamp(mc.fBoneTrackZoomMult,  0.80f,  2.00f);
-					mc.fKillMoveDistMult  = std::clamp(mc.fKillMoveDistMult,   0.80f,  2.00f);
+					if (!std::isfinite(mc.fStandOffsetX)) mc.fStandOffsetX = 0.0f;
+					if (!std::isfinite(mc.fStandOffsetY)) mc.fStandOffsetY = -14.0f;
+					if (!std::isfinite(mc.fStandOffsetZ)) mc.fStandOffsetZ = 8.0f;
+					if (!std::isfinite(mc.fCrawlOffsetY)) mc.fCrawlOffsetY = -12.0f;
+					if (!std::isfinite(mc.fCrawlOffsetZ)) mc.fCrawlOffsetZ = 6.0f;
+					mc.fBoneTrackZoomMult = std::isfinite(mc.fBoneTrackZoomMult) ? std::max(mc.fBoneTrackZoomMult, 0.10f) : 1.20f;
+					mc.fKillMoveDistMult  = std::isfinite(mc.fKillMoveDistMult)  ? std::max(mc.fKillMoveDistMult,  0.10f) : 1.18f;
 
 					PSString TCamMaster = "实时启用/关闭男性 SAM 身形镜头适配（仅对男性人形角色生效，不影响女性角色）。\n"
 					                      "针对 BBQsam / SAM 宽肩厚背与男性骨架几何特征提供：\n"
@@ -991,17 +1052,17 @@ namespace GTS {
 
 						ImGui::SeparatorText("常规视角额外偏移（叠加在原版偏移上，随体型等比缩放）");
 						ImGui::BeginDisabled(!mc.bAdaptOffsets);
-						ImGuiEx::SliderF("站立左右偏移 (X)##MaleCamStandX", &mc.fStandOffsetX, -40.0f, 40.0f, "正数向右，负数向左（默认 0.0，如需越肩避宽肩可设为 +6 ~ +12）。", "%.1f");
-						ImGuiEx::SliderF("站立前后偏移 (Y)##MaleCamStandY", &mc.fStandOffsetY, -60.0f, 40.0f, "负数向后拉远，正数向前靠近（SAM 默认 -14.0，避开宽背压迫感）。", "%.1f");
-						ImGuiEx::SliderF("站立上下偏移 (Z)##MaleCamStandZ", &mc.fStandOffsetZ, -30.0f, 40.0f, "正数抬高视角，负数降低（SAM 默认 +8.0，越过高壮斜方肌/肩部）。", "%.1f");
-						ImGuiEx::SliderF("爬行/潜行前后偏移 (Y)##MaleCamCrawlY", &mc.fCrawlOffsetY, -60.0f, 40.0f, "爬行与趴下时的前后偏移（SAM 默认 -12.0）。", "%.1f");
-						ImGuiEx::SliderF("爬行/潜行上下偏移 (Z)##MaleCamCrawlZ", &mc.fCrawlOffsetZ, -30.0f, 40.0f, "爬行与趴下时的上下偏移（SAM 默认 +6.0）。", "%.1f");
-						ImGuiEx::SliderF("骨骼/脚部追踪拉远倍率##MaleCamZoomMult", &mc.fBoneTrackZoomMult, 0.80f, 2.00f, "动作骨骼追踪、居中骨骼与脚部镜头的距离倍率（SAM 默认 1.20x，防止贴进肌肉躯干）。", "%.2fx");
+						DrawUnboundedSliderF("站立左右偏移 (X)##MaleCamStandX", &mc.fStandOffsetX, -40.0f, 40.0f, "正数向右，负数向左（默认 0.0，如需越肩避宽肩可设为 +6 ~ +12）。", "%.1f", false, false, 0.0f, 0.5f);
+						DrawUnboundedSliderF("站立前后偏移 (Y)##MaleCamStandY", &mc.fStandOffsetY, -60.0f, 40.0f, "负数向后拉远，正数向前靠近（SAM 默认 -14.0，避开宽背压迫感）。", "%.1f", false, false, 0.0f, 0.5f);
+						DrawUnboundedSliderF("站立上下偏移 (Z)##MaleCamStandZ", &mc.fStandOffsetZ, -30.0f, 40.0f, "正数抬高视角，负数降低（SAM 默认 +8.0，越过高壮斜方肌/肩部）。", "%.1f", false, false, 0.0f, 0.5f);
+						DrawUnboundedSliderF("爬行/潜行前后偏移 (Y)##MaleCamCrawlY", &mc.fCrawlOffsetY, -60.0f, 40.0f, "爬行与趴下时的前后偏移（SAM 默认 -12.0）。", "%.1f", false, false, 0.0f, 0.5f);
+						DrawUnboundedSliderF("爬行/潜行上下偏移 (Z)##MaleCamCrawlZ", &mc.fCrawlOffsetZ, -30.0f, 40.0f, "爬行与趴下时的上下偏移（SAM 默认 +6.0）。", "%.1f", false, false, 0.0f, 0.5f);
+						DrawUnboundedSliderF("骨骼/脚部追踪拉远倍率##MaleCamZoomMult", &mc.fBoneTrackZoomMult, 0.80f, 2.00f, "动作骨骼追踪、居中骨骼与脚部镜头的距离倍率（SAM 默认 1.20x，防止贴进肌肉躯干）。", "%.2fx", false, true, 0.10f, 0.02f);
 						ImGui::EndDisabled();
 
 						ImGui::SeparatorText("处决镜头距离补偿");
 						ImGui::BeginDisabled(!mc.bAdaptKillMoves);
-						ImGuiEx::SliderF("处决镜头距离倍率##MaleCamKMMult", &mc.fKillMoveDistMult, 0.80f, 2.00f, "臀压/爬行胸压/踩踏/踢击与胸前处决的距离和轨道半径倍率（SAM 默认 1.18x）。", "%.2fx");
+						DrawUnboundedSliderF("处决镜头距离倍率##MaleCamKMMult", &mc.fKillMoveDistMult, 0.80f, 2.00f, "臀压/爬行胸压/踩踏/踢击与胸前处决的距离和轨道半径倍率（SAM 默认 1.18x）。", "%.2fx", false, true, 0.10f, 0.02f);
 						ImGui::EndDisabled();
 
 						if (ImGuiEx::Button("恢复 SAM 推荐默认参数##MaleCamReset", "将偏移与距离倍率重置为基于 SAM 身形实测的推荐默认值。")) {
@@ -1319,9 +1380,12 @@ namespace GTS {
 			              "不再依赖 AutoAim 脚部判定和前方锥形。\n"
 			              "启动踩踏时还会把已选目标预吸附到脚下，减少踩空。\n"
 			              "关闭后恢复原始 AI 候选判定。";
+			PSString TShowStompRange = "在 3D 游戏画面中以绿色圆圈实时绘制当前实际的踩踏辅助吸附范围（基准半径 × 1.6 × 当前体型）。\n"
+			                           "打开设置菜单拖动数值时也可直接在背景看到范围变化。";
 
 			if (ImGui::CollapsingHeader("踩踏辅助", ImUtil::HeaderFlagsDefaultOpen)) {
 				auto& sa = Config::Extensions.StompAssist;
+				auto& rv = Config::Extensions.RangeVisuals;
 				ImGuiEx::CheckBox("AI 修复", &sa.bAIStompKickFix, T9);
 				ImGuiEx::CheckBox("启用踩踏辅助", &sa.bEnable, T0);
 				const bool assistOrAI = sa.bEnable || sa.bAIStompKickFix;
@@ -1333,12 +1397,15 @@ namespace GTS {
 				ImGuiEx::CheckBox("允许多目标", &sa.bMultiTarget, T4, !sa.bEnable);
 				ImGuiEx::SliderU8("最大目标数量", &sa.iMaxTargets, 1, 8, T5, "%d", !sa.bEnable || !sa.bMultiTarget);
 				ImGuiEx::SliderF("预吸附持续时间", &sa.fDuration, 0.2f, 2.0f, T6, "%.1f 秒", !assistOrAI);
-				ImGuiEx::SliderF("目标搜索半径", &sa.fSearchRadius, 8.0f, 250.0f, T7, "%.1f", !assistOrAI);
+				DrawUnboundedSliderF("目标搜索半径", &sa.fSearchRadius, 0.0f, 250.0f, T7, "%.1f", !assistOrAI, true, 0.0f, 1.0f);
+				ImGuiEx::CheckBox("显示踩踏辅助范围（3D 绿圈）##ShowStompAssistRange", &rv.bShowStompAssistRange, TShowStompRange);
 				ImGuiEx::SliderF("目标体型阈值", &sa.fSizeThreshold, 1.5f, 20.0f, T8, "%.1fx", !assistOrAI);
 				if (Actor* player = PlayerCharacter::GetSingleton()) {
+					const float actualDist = Ext::GetStompAssistSearchDistance(player);
 					ImGui::TextDisabled(
-						"当前实际吸附距离：%.1f（当前体型 %.2fx；若要召回后立刻吸到脚下，请让此距离 >= 召回「距玩家距离」）",
-						Ext::GetStompAssistSearchDistance(player),
+						"当前实际吸附距离：%.1f（约 %.1f 米，当前体型 %.2fx；若要召回后立刻吸到脚下，请让此距离 >= 召回「距玩家距离」）",
+						actualDist,
+						GameUnitToMeter(actualDist),
 						get_visual_scale(player)
 					);
 				}
@@ -1454,8 +1521,11 @@ namespace GTS {
 			PSString T7 = "设置自动移动的执行间隔。";
 			PSString T8 = "启用后，会按下方间隔提醒附近是否存在符合筛选条件的缩小目标。";
 			PSString T9 = "设置自动提醒的检查间隔。";
+			PSString TShowSearchRange = "在 3D 游戏画面中以金色圆圈实时绘制召回扫描的搜索范围，方便直观判断覆盖半径。";
+			PSString TShowPlacementRange = "在 3D 游戏画面中以粉色圆圈/方阵实时预览召回落点位置（反映「距玩家距离」、「目标间距」与当前落点模式）。";
 
 			auto& sr = Config::Extensions.ShrinkRecall;
+			auto& rv = Config::Extensions.RangeVisuals;
 			LShrinkRecallFilterMode_t filterMode = LShrinkRecallFilterMode_t::kAllShrunken;
 			if (!TryParseRecallFilterMode(sr.sFilterMode, filterMode)) {
 				sr.sFilterMode = EnumName(filterMode);
@@ -1466,9 +1536,9 @@ namespace GTS {
 				sr.sPlacement = EnumName(placementMode);
 			}
 
-			sr.fSearchRadius = std::clamp(sr.fSearchRadius, 250.0f, 20000.0f);
-			sr.fPlayerDistance = std::clamp(sr.fPlayerDistance, 25.0f, 2000.0f);
-			sr.fActorSpacing = std::clamp(sr.fActorSpacing, 40.0f, 1000.0f);
+			sr.fSearchRadius = std::isfinite(sr.fSearchRadius) ? std::max(sr.fSearchRadius, 0.0f) : 3000.0f;
+			sr.fPlayerDistance = std::isfinite(sr.fPlayerDistance) ? std::max(sr.fPlayerDistance, 0.0f) : 170.0f;
+			sr.fActorSpacing = std::isfinite(sr.fActorSpacing) ? std::max(sr.fActorSpacing, 5.0f) : 110.0f;
 			sr.fPauseDuration = std::clamp(sr.fPauseDuration, 0.0f, 10.0f);
 			sr.fAutoInterval = std::clamp(sr.fAutoInterval, 1.0f, 600.0f);
 			sr.fNotifyInterval = std::clamp(sr.fNotifyInterval, 1.0f, 600.0f);
@@ -1492,9 +1562,20 @@ namespace GTS {
 				}
 				ImGuiEx::Tooltip(GetRecallFilterModeTooltip(filterMode));
 
-				ImGuiEx::SliderF("搜索范围", &sr.fSearchRadius, 250.0f, 20000.0f, T0, "%.0f");
-				ImGuiEx::SliderF("距玩家距离", &sr.fPlayerDistance, 25.0f, 2000.0f, T4, "%.0f");
-				ImGuiEx::SliderF("目标间距", &sr.fActorSpacing, 40.0f, 1000.0f, T5, "%.0f");
+				DrawUnboundedSliderF("搜索范围", &sr.fSearchRadius, 0.0f, 10000.0f, T0, "%.0f", false, true, 0.0f, 20.0f);
+				ImGuiEx::CheckBox("显示搜索范围（3D 金圈）##ShowRecallSearchRange", &rv.bShowRecallSearchRange, TShowSearchRange);
+				DrawUnboundedSliderF("距玩家距离", &sr.fPlayerDistance, 0.0f, 1000.0f, T4, "%.0f", false, true, 0.0f, 5.0f);
+				DrawUnboundedSliderF("目标间距", &sr.fActorSpacing, 5.0f, 500.0f, T5, "%.0f", false, true, 5.0f, 2.0f);
+				ImGuiEx::CheckBox("显示落点范围预览（3D 粉圈/阵型）##ShowRecallPlacementRange", &rv.bShowRecallPlacementRange, TShowPlacementRange);
+				ImGui::TextDisabled(
+					"当前距离参考：搜索 %.0f（%.1f 米）| 距玩家 %.0f（%.1f 米）| 间距 %.0f（%.1f 米）",
+					sr.fSearchRadius,
+					GameUnitToMeter(sr.fSearchRadius),
+					sr.fPlayerDistance,
+					GameUnitToMeter(sr.fPlayerDistance),
+					sr.fActorSpacing,
+					GameUnitToMeter(sr.fActorSpacing)
+				);
 
 				if (ImGui::BeginCombo("落点模式", GetRecallPlacementLabel(placementMode))) {
 					for (int rawMode = 0; rawMode < static_cast<int>(LShrinkRecallPlacement_t::kTotal); ++rawMode) {
@@ -1569,6 +1650,14 @@ namespace GTS {
 				"最终结果最低会保留为 0.05x，避免出现 0 或负数。";
 			PSString TActionFitCalamity = "关闭（默认）：计算动作适应时忽略微型灾厄加成，确保即使开启灾厄也能把目标压小到方便动作/互动的尺寸。\n"
 				"开启：抓/吞基准会计入微型灾厄的 +10.2x 有效体型加成，踩爆基准会跟随 3 段灾厄的门槛减免。";
+			PSString TCombatTeam = "开启（推荐）：规则的「仅限战斗中」要求目标确实在与玩家或玩家队友交战（通过当前目标与 CombatGroup 判定），\n"
+			                       "避免远处强盗与狼/卫兵/巡逻队互殴时被提前缩小。\n"
+			                       "关闭：只要目标处于任意战斗状态就会触发「仅限战斗中」。";
+			PSString TDistEnable = "开启（推荐）：全局体型上限规则只对距玩家设定距离内的非玩家目标生效；\n"
+			                       "目标未靠近时不压小，离开范围后自动恢复原体型（若曾被手动法术缩得更小则保持手动结果）。\n"
+			                       "不影响玩家自己的规则和数据编辑器中的「单角色覆盖」。";
+			PSString TDistSlider = "非玩家体型上限规则的最大生效半径（单位：天际距离单位，约 70 单位 = 1 米）。";
+			PSString TShowSizeLimitRange = "在 3D 游戏画面中以天蓝色圆圈实时绘制体型上限规则的生效范围，方便直观感知多大距离会开始缩小目标。";
 
 			std::string DisableReason = "";
 			if (Config::Balance.bBalanceMode) {
@@ -1577,9 +1666,11 @@ namespace GTS {
 
 			if (ImGuiEx::ConditionalHeader("体型上限规则", DisableReason, !Config::Balance.bBalanceMode)) {
 				auto& sl = Config::Extensions.SizeLimit;
+				auto& rv = Config::Extensions.RangeVisuals;
 				Ext::EnsureSizeLimitRulesInitialized();
 				bool rulesChanged = false;
 				sl.fActionFitExtraShrink = std::clamp(sl.fActionFitExtraShrink, 0.0f, ActionFitExtraShrinkMax);
+				sl.fMaxDistance = std::isfinite(sl.fMaxDistance) ? std::max(sl.fMaxDistance, 0.0f) : 1200.0f;
 				LActionFitThresholdMode_t actionFitMode = LActionFitThresholdMode_t::kVoreGrab;
 				if (!TryParseActionFitThresholdMode(sl.sActionFitThresholdMode, actionFitMode)) {
 					sl.sActionFitThresholdMode = EnumName(actionFitMode);
@@ -1588,6 +1679,17 @@ namespace GTS {
 				if (ImGuiEx::CheckBox("启用体型上限规则", &sl.bEnabled, TEnable)) {
 					Ext::InvalidateSizeLimitRulesCache();
 				}
+
+				ImGuiEx::CheckBox("「仅限战斗中」仅限与玩家/队友交战##SizeLimitCombatTeam", &sl.bCombatWithPlayerTeamOnly, TCombatTeam);
+				ImGuiEx::CheckBox("启用规则生效距离限制##SizeLimitDistEnable", &sl.bEnableDistanceLimit, TDistEnable);
+				ImGui::SameLine();
+				ImGuiEx::CheckBox("显示范围（3D 蓝圈）##ShowSizeLimitRange", &rv.bShowSizeLimitRange, TShowSizeLimitRange);
+				DrawUnboundedSliderF("规则生效距离##SizeLimitMaxDist", &sl.fMaxDistance, 0.0f, 3000.0f, TDistSlider, "%.0f", !sl.bEnableDistanceLimit, true, 0.0f, 10.0f);
+				ImGui::TextDisabled(
+					"当前规则生效半径：%.0f（约 %.1f 米；仅对非玩家全局规则生效，离开范围自动恢复）",
+					sl.fMaxDistance,
+					GameUnitToMeter(sl.fMaxDistance)
+				);
 
 				if (ImGui::BeginCombo("动作适应基准", GetActionFitThresholdModeLabel(actionFitMode))) {
 					for (int rawMode = 0; rawMode < static_cast<int>(LActionFitThresholdMode_t::kTotal); ++rawMode) {

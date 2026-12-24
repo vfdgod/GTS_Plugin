@@ -22,6 +22,8 @@ namespace GTS::Ext {
     void SanitizeExtensionSettings();
     void InvalidateSizeLimitRulesCache();
     bool SizeLimitRulesActive();
+    float GetSizeLimitMaxDistance();
+    bool IsActorWithinSizeLimitDistance(Actor* a_actor);
     bool IsActorLockedToNaturalScale(Actor* a_actor);
     float GetActionCompatibleSizeLimit(Actor* a_target = nullptr);
     ResolvedSizeLimitRule ResolveSizeLimitRuleForActor(Actor* a_actor);

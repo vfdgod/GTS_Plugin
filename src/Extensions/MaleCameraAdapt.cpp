@@ -15,11 +15,15 @@ namespace {
 	GTS::NiPoint3 g_smoothedOffset = { 0.0f, 0.0f, 0.0f };
 	bool g_smoothedInitialized = false;
 
-	float ClampFinite(float a_value, float a_fallback, float a_min, float a_max) noexcept {
+	float FiniteOrDefault(float a_value, float a_fallback) noexcept {
+		return std::isfinite(a_value) ? a_value : a_fallback;
+	}
+
+	float FiniteMin(float a_value, float a_fallback, float a_min) noexcept {
 		if (!std::isfinite(a_value)) {
 			return a_fallback;
 		}
-		return std::clamp(a_value, a_min, a_max);
+		return std::max(a_value, a_min);
 	}
 
 	std::vector<std::string> CollectExistingNodes(GTS::Actor* a_actor, std::initializer_list<const char*> a_names) {
@@ -129,14 +133,14 @@ namespace GTS::Ext::MaleCamera {
 			const bool hasAnimBoneTrack = SizeManager::GetSingleton().GetTrackedBone(a_actor) != CameraTracking::None;
 			if (!hasAnimBoneTrack) {
 				const auto& cfg = Config::Extensions.MaleCamera;
-				const float offX = ClampFinite(cfg.fStandOffsetX, 0.0f, -40.0f, 40.0f);
+				const float offX = FiniteOrDefault(cfg.fStandOffsetX, 0.0f);
 				if (a_isCrawling) {
-					const float offY = ClampFinite(cfg.fCrawlOffsetY, -12.0f, -60.0f, 40.0f);
-					const float offZ = ClampFinite(cfg.fCrawlOffsetZ, 6.0f, -30.0f, 40.0f);
+					const float offY = FiniteOrDefault(cfg.fCrawlOffsetY, -12.0f);
+					const float offZ = FiniteOrDefault(cfg.fCrawlOffsetZ, 6.0f);
 					target = { offX, offY, offZ };
 				} else {
-					const float offY = ClampFinite(cfg.fStandOffsetY, -14.0f, -60.0f, 40.0f);
-					const float offZ = ClampFinite(cfg.fStandOffsetZ, 8.0f, -30.0f, 40.0f);
+					const float offY = FiniteOrDefault(cfg.fStandOffsetY, -14.0f);
+					const float offZ = FiniteOrDefault(cfg.fStandOffsetZ, 8.0f);
 					target = { offX, offY, offZ };
 				}
 			}
@@ -260,7 +264,7 @@ namespace GTS::Ext::MaleCamera {
 		}
 
 		if (IsOffsetAdaptActive(a_actor)) {
-			const float mult = ClampFinite(Config::Extensions.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.80f, 2.00f);
+			const float mult = FiniteMin(Config::Extensions.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.10f);
 			a_target.zoomScale *= mult;
 		}
 	}
@@ -269,7 +273,7 @@ namespace GTS::Ext::MaleCamera {
 		if (!IsOffsetAdaptActive(a_actor)) {
 			return a_baseZoom;
 		}
-		const float mult = ClampFinite(Config::Extensions.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.80f, 2.00f);
+		const float mult = FiniteMin(Config::Extensions.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.10f);
 		return a_baseZoom * mult;
 	}
 
@@ -366,7 +370,7 @@ namespace GTS::Ext::MaleCamera {
 		if (!IsKillMoveAdaptActive(a_giant)) {
 			return 1.0f;
 		}
-		return ClampFinite(Config::Extensions.MaleCamera.fKillMoveDistMult, 1.18f, 0.80f, 2.00f);
+		return FiniteMin(Config::Extensions.MaleCamera.fKillMoveDistMult, 1.18f, 0.10f);
 	}
 
 	std::string_view AdaptWrathfulFocusNodeName(Actor* a_giant, std::string_view a_candidate) {

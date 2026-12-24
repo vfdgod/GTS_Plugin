@@ -238,6 +238,114 @@ namespace GTS::Ext {
             return std::clamp(a_value, a_min, a_max);
         }
 
+        float SanitizeFiniteMin(float a_value, float a_default, float a_min) {
+            if (!std::isfinite(a_value)) {
+                return a_default;
+            }
+            return std::max(a_value, a_min);
+        }
+
+        float SanitizeFiniteOnly(float a_value, float a_default) {
+            return std::isfinite(a_value) ? a_value : a_default;
+        }
+
+        bool IsPlayerOrTeammateActor(Actor* a_candidate, Actor* a_player) {
+            return a_candidate && (a_candidate == a_player || GTS::IsTeammate(a_candidate));
+        }
+
+        bool IsInCombatWithPlayerTeam(Actor* a_actor) {
+            if (!a_actor || !a_actor->IsInCombat()) {
+                return false;
+            }
+            if (a_actor->IsPlayerRef()) {
+                return true;
+            }
+            Actor* player = PlayerCharacter::GetSingleton();
+            if (!player) {
+                return false;
+            }
+
+            if (auto target = a_actor->GetActorRuntimeData().currentCombatTarget.get()) {
+                if (IsPlayerOrTeammateActor(target.get(), player)) {
+                    return true;
+                }
+            }
+            if (auto playerTarget = player->GetActorRuntimeData().currentCombatTarget.get()) {
+                if (playerTarget.get() == a_actor) {
+                    return true;
+                }
+            }
+
+            if (auto* group = a_actor->GetCombatGroup()) {
+                RE::BSReadLockGuard lock(group->lock);
+                for (const auto& entry : group->targets) {
+                    if (auto target = entry.targetHandle.get()) {
+                        if (IsPlayerOrTeammateActor(target.get(), player)) {
+                            return true;
+                        }
+                    }
+                }
+                if (GTS::IsTeammate(a_actor)) {
+                    for (const auto& member : group->members) {
+                        if (auto m = member.memberHandle.get(); m && m.get() == player) {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            if (auto* playerGroup = player->GetCombatGroup()) {
+                RE::BSReadLockGuard lock(playerGroup->lock);
+                for (const auto& entry : playerGroup->targets) {
+                    if (auto target = entry.targetHandle.get(); target && target.get() == a_actor) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        bool MatchesCombatOnlyCondition(Actor* a_actor) {
+            if (!a_actor || !a_actor->IsInCombat()) {
+                return false;
+            }
+            if (a_actor->IsPlayerRef() || !Config::Extensions.SizeLimit.bCombatWithPlayerTeamOnly) {
+                return true;
+            }
+            return IsInCombatWithPlayerTeam(a_actor);
+        }
+
+        double GetDistanceSquaredToPlayer(Actor* a_actor) {
+            if (!a_actor || a_actor->IsPlayerRef()) {
+                return 0.0;
+            }
+            Actor* player = PlayerCharacter::GetSingleton();
+            if (!player) {
+                return 0.0;
+            }
+            const RE::NiPoint3 delta = a_actor->GetPosition() - player->GetPosition();
+            const double dx = static_cast<double>(delta.x);
+            const double dy = static_cast<double>(delta.y);
+            const double dz = static_cast<double>(delta.z);
+            return dx * dx + dy * dy + dz * dz;
+        }
+
+        bool PassesSizeLimitDistanceGate(Actor* a_actor, bool a_applyHysteresis) {
+            if (!a_actor || a_actor->IsPlayerRef() || !Config::Extensions.SizeLimit.bEnableDistanceLimit) {
+                return true;
+            }
+            const double maxDist = static_cast<double>(GetSizeLimitMaxDistance());
+            double effectiveMax = maxDist;
+            if (a_applyHysteresis && maxDist > 0.0) {
+                if (const auto* transient = Transient::GetActorData(a_actor);
+                    transient && transient->SizeOverrideLastRawLimit >= kSizeOverrideMin) {
+                    effectiveMax += std::min(maxDist * 0.05, 40.0);
+                }
+            }
+            return GetDistanceSquaredToPlayer(a_actor) <= effectiveMax * effectiveMax;
+        }
+
         bool ResolvePerActorPersistentOverride(Actor* a_actor, ResolvedSizeLimitRule& a_out) {
             if (!a_actor || Config::Balance.bBalanceMode) {
                 return false;
@@ -364,17 +472,19 @@ namespace GTS::Ext {
         ext.PlayerTinyCalamity.fPowerLevel = SanitizeFiniteClamp(ext.PlayerTinyCalamity.fPowerLevel, 1.0f, 1.0f, 3.0f);
 
         ext.StompAssist.fDuration = SanitizeFiniteClamp(ext.StompAssist.fDuration, 1.0f, 0.2f, 2.0f);
-        ext.StompAssist.fSearchRadius = SanitizeFiniteClamp(ext.StompAssist.fSearchRadius, 36.0f, 8.0f, 250.0f);
+        ext.StompAssist.fSearchRadius = SanitizeFiniteMin(ext.StompAssist.fSearchRadius, 36.0f, 0.0f);
         ext.StompAssist.fSizeThreshold = SanitizeFiniteClamp(ext.StompAssist.fSizeThreshold, 3.5f, 1.5f, 20.0f);
 
         ext.FootActionDamageLimit.fMaxHealthPercent = SanitizeFiniteClamp(ext.FootActionDamageLimit.fMaxHealthPercent, 45.0f, 1.0f, 100.0f);
 
-        ext.ShrinkRecall.fSearchRadius = SanitizeFiniteClamp(ext.ShrinkRecall.fSearchRadius, 3000.0f, 250.0f, 20000.0f);
-        ext.ShrinkRecall.fPlayerDistance = SanitizeFiniteClamp(ext.ShrinkRecall.fPlayerDistance, 170.0f, 25.0f, 2000.0f);
-        ext.ShrinkRecall.fActorSpacing = SanitizeFiniteClamp(ext.ShrinkRecall.fActorSpacing, 110.0f, 40.0f, 1000.0f);
+        ext.ShrinkRecall.fSearchRadius = SanitizeFiniteMin(ext.ShrinkRecall.fSearchRadius, 3000.0f, 0.0f);
+        ext.ShrinkRecall.fPlayerDistance = SanitizeFiniteMin(ext.ShrinkRecall.fPlayerDistance, 170.0f, 0.0f);
+        ext.ShrinkRecall.fActorSpacing = SanitizeFiniteMin(ext.ShrinkRecall.fActorSpacing, 110.0f, 5.0f);
         ext.ShrinkRecall.fPauseDuration = SanitizeFiniteClamp(ext.ShrinkRecall.fPauseDuration, 1.5f, 0.0f, 10.0f);
         ext.ShrinkRecall.fAutoInterval = SanitizeFiniteClamp(ext.ShrinkRecall.fAutoInterval, 30.0f, 1.0f, 600.0f);
         ext.ShrinkRecall.fNotifyInterval = SanitizeFiniteClamp(ext.ShrinkRecall.fNotifyInterval, 30.0f, 1.0f, 600.0f);
+
+        ext.SizeLimit.fMaxDistance = SanitizeFiniteMin(ext.SizeLimit.fMaxDistance, 1200.0f, 0.0f);
 
         ext.AudioVolumes.fMasterGain = SanitizeFiniteClamp(ext.AudioVolumes.fMasterGain, 1.50f, 0.0f, 3.0f);
         ext.AudioVolumes.fWalkGain = SanitizeFiniteClamp(ext.AudioVolumes.fWalkGain, 1.00f, 0.0f, 3.0f);
@@ -395,13 +505,13 @@ namespace GTS::Ext {
 
         ext.CrushThreshold.fBaseSizeDiff = SanitizeFiniteClamp(ext.CrushThreshold.fBaseSizeDiff, 10.0f, 0.5f, 100.0f);
 
-        ext.MaleCamera.fStandOffsetX = SanitizeFiniteClamp(ext.MaleCamera.fStandOffsetX, 0.0f, -40.0f, 40.0f);
-        ext.MaleCamera.fStandOffsetY = SanitizeFiniteClamp(ext.MaleCamera.fStandOffsetY, -14.0f, -60.0f, 40.0f);
-        ext.MaleCamera.fStandOffsetZ = SanitizeFiniteClamp(ext.MaleCamera.fStandOffsetZ, 8.0f, -30.0f, 40.0f);
-        ext.MaleCamera.fCrawlOffsetY = SanitizeFiniteClamp(ext.MaleCamera.fCrawlOffsetY, -12.0f, -60.0f, 40.0f);
-        ext.MaleCamera.fCrawlOffsetZ = SanitizeFiniteClamp(ext.MaleCamera.fCrawlOffsetZ, 6.0f, -30.0f, 40.0f);
-        ext.MaleCamera.fBoneTrackZoomMult = SanitizeFiniteClamp(ext.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.80f, 2.00f);
-        ext.MaleCamera.fKillMoveDistMult = SanitizeFiniteClamp(ext.MaleCamera.fKillMoveDistMult, 1.18f, 0.80f, 2.00f);
+        ext.MaleCamera.fStandOffsetX = SanitizeFiniteOnly(ext.MaleCamera.fStandOffsetX, 0.0f);
+        ext.MaleCamera.fStandOffsetY = SanitizeFiniteOnly(ext.MaleCamera.fStandOffsetY, -14.0f);
+        ext.MaleCamera.fStandOffsetZ = SanitizeFiniteOnly(ext.MaleCamera.fStandOffsetZ, 8.0f);
+        ext.MaleCamera.fCrawlOffsetY = SanitizeFiniteOnly(ext.MaleCamera.fCrawlOffsetY, -12.0f);
+        ext.MaleCamera.fCrawlOffsetZ = SanitizeFiniteOnly(ext.MaleCamera.fCrawlOffsetZ, 6.0f);
+        ext.MaleCamera.fBoneTrackZoomMult = SanitizeFiniteMin(ext.MaleCamera.fBoneTrackZoomMult, 1.20f, 0.10f);
+        ext.MaleCamera.fKillMoveDistMult = SanitizeFiniteMin(ext.MaleCamera.fKillMoveDistMult, 1.18f, 0.10f);
 
         NormalizeSizeLimitRules();
     }
@@ -412,6 +522,14 @@ namespace GTS::Ext {
 
     bool SizeLimitRulesActive() {
         return Config::Extensions.SizeLimit.bEnabled && !Config::Balance.bBalanceMode;
+    }
+
+    float GetSizeLimitMaxDistance() {
+        return SanitizeFiniteMin(Config::Extensions.SizeLimit.fMaxDistance, 1200.0f, 0.0f);
+    }
+
+    bool IsActorWithinSizeLimitDistance(Actor* a_actor) {
+        return PassesSizeLimitDistanceGate(a_actor, false);
     }
 
     bool IsActorLockedToNaturalScale(Actor* a_actor) {
@@ -485,11 +603,15 @@ namespace GTS::Ext {
             return resolved;
         }
 
+        if (!PassesSizeLimitDistanceGate(a_actor, true)) {
+            return resolved;
+        }
+
         for (const auto& rule : GetParsedRules()) {
             if (!ActorMatchesSizeLimitRuleTarget(a_actor, rule.Target)) {
                 continue;
             }
-            if (rule.CombatOnly && !a_actor->IsInCombat()) {
+            if (rule.CombatOnly && !MatchesCombatOnlyCondition(a_actor)) {
                 continue;
             }
 
@@ -554,6 +676,13 @@ namespace GTS::Ext {
         if (!SizeLimitRulesActive()) {
             return "原系统（体型上限规则未启用）";
         }
+        if (!PassesSizeLimitDistanceGate(a_actor, false)) {
+            return fmt::format(
+                "原系统（超出规则生效距离：{:.0f} > {:.0f}）",
+                std::sqrt(GetDistanceSquaredToPlayer(a_actor)),
+                GetSizeLimitMaxDistance()
+            );
+        }
 
         std::size_t index = 0;
         for (const auto& rule : GetParsedRules()) {
@@ -561,7 +690,7 @@ namespace GTS::Ext {
             if (!ActorMatchesSizeLimitRuleTarget(a_actor, rule.Target)) {
                 continue;
             }
-            if (rule.CombatOnly && !a_actor->IsInCombat()) {
+            if (rule.CombatOnly && !MatchesCombatOnlyCondition(a_actor)) {
                 continue;
             }
             return fmt::format(
