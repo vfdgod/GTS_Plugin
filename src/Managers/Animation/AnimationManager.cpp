@@ -13,6 +13,7 @@
 #include "Managers/Animation/KillMoveStarters.hpp"
 
 #include "Config/Config.hpp"
+#include "Extensions/MaleAnimAdapt.hpp"
 
 #include "Managers/Animation/CleavageStrangle.hpp"
 #include "Managers/Animation/Grab_Sneak_Vore.hpp"
@@ -270,11 +271,7 @@ namespace GTS {
 
 		float speed = 1.0f;
 
-		if (!Config::General.bDynamicAnimspeed) {
-			return 1.0f;
-		}
-
-		if (actor) {
+		if (Config::General.bDynamicAnimspeed && actor) {
 
 			auto saved_data = GTS::Persistent::GetActorData(actor);
 			if (saved_data) {
@@ -298,6 +295,9 @@ namespace GTS {
 
 			}
 			catch (const std::out_of_range&) {}
+		}
+		if (actor) {
+			speed *= Ext::MaleAnim::GetHeavyFootSpeedMult(actor);
 		}
 		return speed;
 	}

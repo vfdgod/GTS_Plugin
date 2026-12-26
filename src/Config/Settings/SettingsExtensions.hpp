@@ -214,6 +214,20 @@ struct SettingsMaleCamera_t {
 };
 TOML_SERIALIZABLE(SettingsMaleCamera_t);
 
+struct SettingsMaleAnim_t {
+    bool bEnable = true;
+    bool bAdaptChestAttach = true;
+    float fChestForwardOffset = 15.5f;
+    float fChestUpOffset = 0.0f;
+    bool bEnableHeavyFootSpeed = false;
+    float fHeavyFootSpeedMult = 0.78f;
+    bool bHeavySpeedStomp = true;
+    bool bHeavySpeedTrample = true;
+    bool bHeavySpeedKick = true;
+    bool bHeavySpeedGrind = false;
+};
+TOML_SERIALIZABLE(SettingsMaleAnim_t);
+
 struct SettingsRangeVisuals_t {
     bool bShowSizeLimitRange = false;
     bool bShowStompAssistRange = false;
@@ -237,6 +251,7 @@ struct SettingsExtensions_t {
     SettingsGameAudioMixer_t GameAudioMixer = {};
     SettingsCrushThreshold_t CrushThreshold = {};
     SettingsMaleCamera_t MaleCamera = {};
+    SettingsMaleAnim_t MaleAnim = {};
 };
 TOML_SERIALIZABLE(SettingsExtensions_t);
 TOML_REGISTER_NAME(SettingsExtensions_t, "Extensions");

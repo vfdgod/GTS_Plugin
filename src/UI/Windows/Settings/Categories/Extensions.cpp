@@ -17,6 +17,7 @@
 #include "Data/Persistent.hpp"
 #include "Extensions/DataEditorUI.hpp"
 #include "Extensions/Localization.hpp"
+#include "Extensions/MaleAnimAdapt.hpp"
 #include "Extensions/MaleCameraAdapt.hpp"
 #include "Extensions/OverrideManager.hpp"
 #include "Extensions/RangeVisualizer.hpp"
@@ -29,6 +30,7 @@
 #include "Utils/Actor/GTSUtils.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace GTS {
 
@@ -1070,6 +1072,57 @@ namespace GTS {
 						}
 
 						ImGui::EndDisabled();
+						ImGui::TreePop();
+					}
+				}
+
+				// --- 5. Male SAM Chest Attachment and Heavy Foot Animation Speed ---
+				ImGui::SeparatorText("5. 男性 SAM 动画挂载与重型播速适配");
+				{
+					auto& ma = Config::Extensions.MaleAnim;
+					if (!std::isfinite(ma.fChestForwardOffset)) ma.fChestForwardOffset = 15.5f;
+					if (!std::isfinite(ma.fChestUpOffset)) ma.fChestUpOffset = 0.0f;
+					ma.fHeavyFootSpeedMult = std::isfinite(ma.fHeavyFootSpeedMult) ? std::clamp(ma.fHeavyFootSpeedMult, 0.40f, 1.50f) : 0.78f;
+
+					ImGuiEx::CheckBox("启用男性 SAM 动画适配##MaleAnimEnable", &ma.bEnable,
+						"仅对男性人形角色启用胸肌挂载补偿与可选重型足部播速倍率；女性角色沿用原版逻辑。关闭后立即恢复原版行为。");
+					ImGui::TextColored(
+						ma.bEnable ? ImUtil::Colors::OK : ImUtil::Colors::Warning,
+						"状态：%s",
+						ma.bEnable ? "已启用（仅男性人形角色）" : "已关闭（使用原版挂载与播速）"
+					);
+					ImGui::TextDisabled("胸肌挂载：%s | 重型播速：%s",
+						ma.bEnable && ma.bAdaptChestAttach ? "开启" : "关闭",
+						ma.bEnable && ma.bEnableHeavyFootSpeed ? "开启" : "关闭");
+
+					if (ImGui::TreeNode("展开 SAM 动画分项开关与参数微调##MaleAnimDetailTree")) {
+						ImGui::BeginDisabled(!ma.bEnable);
+						ImGuiEx::CheckBox("男性胸肌挂载补偿##MaleAnimChest", &ma.bAdaptChestAttach,
+							"使用脊柱与锁骨构造胸前挂载点，避免缺少女性胸骨时方向退化；关键骨骼缺失时安全回退原版。");
+						ImGui::BeginDisabled(!ma.bAdaptChestAttach);
+						ImGuiEx::SliderF("胸肌前表面偏移##MaleAnimChestForward", &ma.fChestForwardOffset, -10.0f, 35.0f,
+							"沿胸前方向移动，单位为未缩放角色空间（SAM 默认 15.5）；随巨人体型缩放，并叠加原有胸部挂载偏移。", "%.1f");
+						ImGuiEx::SliderF("胸肌上下偏移##MaleAnimChestUp", &ma.fChestUpOffset, -20.0f, 20.0f,
+							"沿锁骨上方移动，单位为未缩放角色空间（默认 0.0）；动作启用高度覆盖时仍以 AnimObjectB 高度为准。", "%.1f");
+						ImGui::EndDisabled();
+
+						ImGui::SeparatorText("重型足部动作播速（默认关闭）");
+						ImGuiEx::CheckBox("启用男性重型足部播速倍率##MaleAnimHeavySpeed", &ma.bEnableHeavyFootSpeed,
+							"仅在下方勾选的足部动作状态中叠乘倍率；动态动画速度开启或关闭时均有效，其他动作保持原速。");
+						ImGui::BeginDisabled(!ma.bEnableHeavyFootSpeed);
+						ImGuiEx::SliderF("重型足部播速倍率##MaleAnimHeavyMult", &ma.fHeavyFootSpeedMult, 0.40f, 1.50f,
+							"低于 1.00x 放慢动作，高于 1.00x 加快动作；推荐默认 0.78x，安全范围 0.40x ~ 1.50x。", "%.2fx");
+						ImGuiEx::CheckBox("踩踏##MaleAnimHeavyStomp", &ma.bHeavySpeedStomp, "对踩踏动作应用倍率（默认开启）。");
+						ImGuiEx::CheckBox("践踏##MaleAnimHeavyTrample", &ma.bHeavySpeedTrample, "对站立践踏与脚下践踏应用倍率（默认开启）。");
+						ImGuiEx::CheckBox("踢击##MaleAnimHeavyKick", &ma.bHeavySpeedKick, "对踢击动作应用倍率（默认开启）。");
+						ImGuiEx::CheckBox("碾压##MaleAnimHeavyGrind", &ma.bHeavySpeedGrind, "对足部碾压与脚下碾压应用倍率（默认关闭）。");
+						ImGui::EndDisabled();
+						ImGui::EndDisabled();
+
+						if (ImGuiEx::Button("恢复 SAM 推荐默认参数##MaleAnimReset",
+							"重置本节全部参数与开关：启用男性胸肌适配、前移 15.5、上移 0.0；重型播速关闭，预设倍率 0.78x，踩踏/践踏/踢击勾选，碾压不勾选。")) {
+							Ext::MaleAnim::ResetPresetsToSamDefaults();
+						}
 						ImGui::TreePop();
 					}
 				}

@@ -4,6 +4,7 @@
 
 #include "Managers/HighHeel.hpp"
 #include "Systems/Rays/Raycast.hpp"
+#include "Extensions/MaleAnimAdapt.hpp"
 #include "Extensions/OverrideManager.hpp"
 
 
@@ -321,6 +322,11 @@ namespace GTS {
 		Actor* tiny = GetActorPtr(anyTiny);
 		if (!tiny) {
 			return false;
+		}
+
+		NiPoint3 maleCleavagePos;
+		if (Ext::MaleAnim::TryResolveMaleCleavagePos(giant, tiny, maleCleavagePos)) {
+			return AttachTo(anyGiant, anyTiny, maleCleavagePos);
 		}
 
 		static const std::vector<std::string_view> bone_names = {
